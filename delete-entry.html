@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Launch Delete Entry</title>
+	<link rel="stylesheet" href="atlas.css">
+	<style>
+		body { background-color: #f7f8f9; margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+		[hidden] { display: none !important; }
+		.lexicon-icon { width: 16px; height: 16px; fill: currentColor; }
+
+		/* ---- Review toolbar (prototype chrome, not product UI) ---- */
+		.review-toolbar { position: sticky; top: 0; z-index: 1100; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .375rem 1rem; background: #272833; color: #fff; font-size: .75rem; }
+		.review-toolbar strong { opacity: .7; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+		.review-toolbar a { color: #8fb4ff; }
+		.review-toolbar .seg { display: inline-flex; align-items: center; gap: .375rem; }
+		.review-toolbar button { border: 1px solid rgba(255,255,255,.3); border-radius: 3px; padding: .1875rem .5625rem; background: transparent; color: #fff; font-size: .75rem; cursor: pointer; }
+		.review-toolbar button.active { background: #0b5fff; border-color: #0b5fff; }
+
+		.view-title { font-size: 1.5rem; margin: 0 0 1rem; }
+		.launch-link { background: none; border: 0; padding: 0; color: #0b5fff; font-weight: 600; cursor: pointer; text-align: left; }
+		.launch-link:hover { text-decoration: underline; }
+
+		/* Add dropdown */
+		.add-wrap { position: relative; display: inline-block; }
+		.add-wrap .dropdown-menu { display: block; right: 0; left: auto; top: calc(100% + 4px); min-width: 220px; }
+		.add-wrap .dropdown-menu[hidden] { display: none !important; }
+		.dropdown-item .lexicon-icon { margin-right: .5rem; vertical-align: -2px; }
+		.dropdown-item.delete-entry-item { color: #da1414; }
+		.dropdown-item-new { margin-left: .5rem; font-size: .625rem; font-weight: 700; padding: 1px 6px; border-radius: 3px; background: #fff2e5; color: #b95000; text-transform: uppercase; letter-spacing: .03em; vertical-align: 1px; }
+
+		/* Delete entry rows */
+		tr.row-delete td { background-color: #fff8f8 !important; }
+		.delete-name { text-decoration: line-through; text-decoration-color: rgba(218,20,20,.6); }
+		.delete-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: .5rem; font-size: .6875rem; font-weight: 600; color: #da1414; background: #feefef; border: 1px solid #f3b6b6; border-radius: 3px; padding: 0 6px; white-space: nowrap; text-decoration: none; }
+		.delete-tag .lexicon-icon { width: 10px; height: 10px; }
+		.origin-note { display: block; font-size: .75rem; color: #6b6c7e; }
+
+		/* Modal */
+		.modal.show { display: block; overflow-y: auto; }
+		.modal-backdrop.show { opacity: .5; }
+		.modal-intro { display: flex; gap: .625rem; padding: .75rem 1rem; border-radius: 4px; background: #feefef; border: 1px solid #f3b6b6; color: #a10000; font-size: .875rem; margin-bottom: 1rem; }
+		.modal-intro .lexicon-icon { flex: 0 0 auto; margin-top: 2px; }
+		.type-tabs { margin-bottom: 1rem; }
+		.type-tabs .nav-link { cursor: pointer; }
+		.picker-table td, .picker-table th { vertical-align: middle; }
+		tr.row-disabled td { color: #a7a9bc; }
+		tr.row-selected td { background-color: #f0f5ff !important; }
+		.warn-note { display: block; font-size: .75rem; color: #b95000; }
+		.modal-footer .selected-summary { margin-right: auto; color: #6b6c7e; font-size: .875rem; }
+
+		/* Toast */
+		.toast-wrap { position: fixed; top: 3.5rem; right: 1rem; z-index: 1200; display: flex; flex-direction: column; gap: .5rem; width: 420px; max-width: calc(100vw - 2rem); }
+		.toast-msg { display: flex; gap: .625rem; padding: .75rem 1rem; border-radius: 4px; background: #edf9f0; border: 1px solid #b6e3c2; color: #287d3c; font-size: .875rem; box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+		.toast-msg.info { background: #eef2fa; border-color: #a7ccf7; color: #2e5aac; }
+
+		/* Open questions panel (prototype chrome) */
+		.questions { margin-top: 2rem; border: 1px dashed #b95000; border-radius: 6px; background: #fffaf3; padding: 1rem 1.25rem; font-size: .875rem; }
+		.questions h3 { font-size: .8125rem; text-transform: uppercase; letter-spacing: .05em; color: #b95000; margin: 0 0 .5rem; }
+		.questions ul { margin: 0; padding-left: 1.25rem; }
+		.questions li + li { margin-top: .25rem; }
+	</style>
+</head>
+<body>
+	<div class="review-toolbar">
+		<strong>Mockup</strong>
+		<span>Delete entries in Launches · <a href="https://liferay.atlassian.net/browse/LPD-118589" target="_blank" rel="noopener">LPD-118589</a> · proposal for AC8 (how a delete entry is added)</span>
+		<span class="seg" style="margin-left:auto">
+			<span>View:</span>
+			<button type="button" data-nav="list" class="active" id="navList">Launches</button>
+		</span>
+	</div>
+
+	<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+	<!-- ================= LAUNCHES LIST ================= -->
+	<div id="viewList">
+		<div class="container-fluid p-4">
+			<h1 class="view-title">Launches</h1>
+			<nav class="management-bar navbar navbar-expand-md management-bar-light">
+				<div class="container-fluid px-0">
+					<ul class="navbar-nav">
+						<li class="nav-item">
+							<button class="btn btn-unstyled dropdown-toggle ml-2 mr-2 nav-link" type="button">
+								<span class="inline-item inline-item-before"><svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#filter"></use></svg></span>
+								<span class="navbar-text-truncate">Filter</span>
+								<svg class="lexicon-icon inline-item inline-item-after" style="width:12px;height:12px" viewBox="0 0 512 512"><use xlink:href="#caret-bottom"></use></svg>
+							</button>
+						</li>
+					</ul>
+					<ul class="navbar-nav">
+						<li class="nav-item"><button type="button" class="nav-btn pl-4 pr-4 btn btn-primary" id="newLaunchBtn">New Launch</button></li>
+					</ul>
+				</div>
+			</nav>
+			<div class="table-responsive">
+				<table class="table table-autofit table-head-bordered table-heading-nowrap table-hover table-list table-striped">
+					<thead>
+						<tr>
+							<th class="table-cell-expand-small table-cell-minw-200 table-title">Name</th>
+							<th class="table-cell-expand table-cell-minw-300">Description</th>
+							<th class="table-cell-expand-smallest table-cell-ws-nowrap">Assets</th>
+							<th class="table-cell-expand-smallest table-cell-ws-nowrap">Modified</th>
+							<th class="table-cell-expand-smallest table-cell-ws-nowrap">Status</th>
+						</tr>
+					</thead>
+					<tbody id="launchRows"></tbody>
+				</table>
+			</div>
+			<div class="pagination-bar mt-3"><span class="text-secondary" id="launchSummary"></span></div>
+		</div>
+	</div>
+
+	<!-- ================= LAUNCH PAGE (assets) ================= -->
+	<div id="viewLaunch" hidden>
+		<div class="management-bar management-bar-light navbar">
+			<div class="align-items-center container-fluid d-flex">
+				<button type="button" class="btn btn-monospaced btn-unstyled btn-borderless mr-2" aria-label="Back to Launches" data-nav="list">
+					<svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#angle-left"></use></svg>
+				</button>
+				<span class="font-weight-bold" id="launchTitle"></span>
+				<span class="ml-2" id="launchStatus"></span>
+				<div class="ml-auto">
+					<button type="button" class="btn btn-secondary btn-borderless mr-2" id="previewBtn">
+						<span class="inline-item inline-item-before"><svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#globe"></use></svg></span>Preview
+					</button>
+					<button type="button" class="btn btn-secondary" id="publishBtn">
+						<span class="inline-item inline-item-before"><svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#upload"></use></svg></span>Publish
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<div class="container-fluid p-4">
+			<p class="text-secondary mb-3" id="launchDescription"></p>
+			<div class="d-flex align-items-center justify-content-between mb-3">
+				<span class="text-secondary" id="assetSummary"></span>
+				<div class="add-wrap">
+					<button type="button" class="btn btn-primary" id="addBtn" aria-haspopup="true" aria-expanded="false">
+						<span class="inline-item inline-item-before"><svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#plus"></use></svg></span>Add
+						<svg class="lexicon-icon inline-item inline-item-after" style="width:12px;height:12px" viewBox="0 0 512 512"><use xlink:href="#caret-bottom"></use></svg>
+					</button>
+					<div class="dropdown-menu" id="addMenu" role="menu" hidden>
+						<button type="button" class="dropdown-item" role="menuitem" data-add="Pages">Pages</button>
+						<button type="button" class="dropdown-item" role="menuitem" data-add="Content">Content</button>
+						<button type="button" class="dropdown-item" role="menuitem" data-add="Files">Files</button>
+						<div class="dropdown-divider"></div>
+						<button type="button" class="dropdown-item delete-entry-item" role="menuitem" data-add="delete">
+							<svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#trash"></use></svg>Delete entry<span class="dropdown-item-new">New</span>
+						</button>
+					</div>
+				</div>
+			</div>
+
+			<div class="table-responsive">
+				<table class="table table-autofit table-head-bordered table-heading-nowrap table-hover table-list table-striped">
+					<thead>
+						<tr>
+							<th class="table-cell-expand-small table-cell-minw-200 table-title">Name</th>
+							<th class="table-cell-expand-smallest table-cell-ws-nowrap">Change</th>
+							<th class="table-cell-expand-smallest table-cell-ws-nowrap">Version</th>
+							<th class="table-cell-expand-smallest table-cell-ws-nowrap">Type</th>
+							<th class="table-cell-expand-smallest table-cell-ws-nowrap">Scope name</th>
+							<th class="table-cell-expand-smallest table-cell-ws-nowrap">Modified</th>
+							<th class="table-cell-expand-smallest table-cell-ws-nowrap">Status</th>
+							<th class="lfr-entry-action-column"><span class="sr-only">Item Actions</span></th>
+						</tr>
+					</thead>
+					<tbody id="assetRows"></tbody>
+				</table>
+			</div>
+			<div class="pagination-bar mt-3"><span class="text-secondary" id="assetPagination"></span></div>
+
+			<div class="questions">
+				<h3>Still to define (LPD-118589)</h3>
+				<ul>
+					<li>Is <b>Add → Delete entry</b> the only way, or should assets also offer “Delete in Launch” from their own actions?</li>
+					<li>Which asset types support delete entries? This mockup lists Pages, Content and Files.</li>
+					<li>Who can add one: users with the asset’s delete permission only?</li>
+					<li>An asset with a draft in another Launch can be selected here, with a warning. Should it be blocked instead?</li>
+					<li>Delete entries added by a user are Ready to Publish right away in this mockup, as the ones a revert creates. Is that right?</li>
+					<li>Does publishing delete the asset permanently or move it to the Recycle Bin?</li>
+					<li>Links to the asset from content outside the Launch: warn, block, or delete anyway?</li>
+				</ul>
+			</div>
+		</div>
+	</div>
+
+	<!-- ================= DELETE ENTRY MODAL ================= -->
+	<div class="modal fade" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle" hidden>
+		<div class="modal-dialog modal-lg">
+			<div class="modal-content">
+				<div class="modal-header">
+					<div class="modal-title" id="deleteModalTitle">Select Assets to Delete</div>
+					<button type="button" class="close" aria-label="Close" data-close-modal>
+						<svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#times"></use></svg>
+					</button>
+				</div>
+				<div class="modal-body">
+					<div class="modal-intro">
+						<svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#info-circle"></use></svg>
+						<span>The selected assets will be deleted from Live when <b id="modalLaunchName"></b> is published. Nothing changes until then, and you can remove a delete entry from the Launch at any time before publishing.</span>
+					</div>
+					<ul class="nav nav-underline type-tabs" role="tablist" id="typeTabs">
+						<li class="nav-item"><button type="button" class="nav-link btn btn-unstyled active" data-tab="all">All</button></li>
+						<li class="nav-item"><button type="button" class="nav-link btn btn-unstyled" data-tab="Pages">Pages</button></li>
+						<li class="nav-item"><button type="button" class="nav-link btn btn-unstyled" data-tab="Content">Content</button></li>
+						<li class="nav-item"><button type="button" class="nav-link btn btn-unstyled" data-tab="Files">Files</button></li>
+					</ul>
+					<div class="input-group mb-3" style="max-width: 320px">
+						<div class="input-group-item input-group-item-shrink input-group-prepend">
+							<span class="input-group-text"><svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#search"></use></svg></span>
+						</div>
+						<div class="input-group-item">
+							<input type="text" class="form-control" id="pickerSearch" placeholder="Search assets" autocomplete="off" aria-label="Search assets">
+						</div>
+					</div>
+					<div class="table-responsive">
+						<table class="table table-autofit table-list table-hover picker-table">
+							<thead>
+								<tr>
+									<th class="lfr-checkbox-column"><span class="sr-only">Select</span></th>
+									<th class="table-cell-expand table-title">Name</th>
+									<th class="table-cell-ws-nowrap">Type</th>
+									<th class="table-cell-ws-nowrap">Scope name</th>
+									<th class="table-cell-ws-nowrap">Live version</th>
+									<th class="table-cell-ws-nowrap">Modified</th>
+								</tr>
+							</thead>
+							<tbody id="pickerRows"></tbody>
+						</table>
+					</div>
+					<p class="text-secondary small mb-0">Only assets that exist in Live are listed. Assets already in this Launch can’t be selected again.</p>
+				</div>
+				<div class="modal-footer">
+					<span class="selected-summary" id="selectedSummary">No assets selected</span>
+					<div class="btn-group">
+						<div class="btn-group-item"><button type="button" class="btn btn-secondary" data-close-modal>Cancel</button></div>
+						<div class="btn-group-item"><button type="button" class="btn btn-danger" id="confirmDeleteBtn" disabled>Add Delete Entries</button></div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- ================= REMOVE CONFIRM MODAL ================= -->
+	<div class="modal fade" id="removeModal" role="dialog" aria-modal="true" aria-labelledby="removeModalTitle" hidden>
+		<div class="modal-dialog">
+			<div class="modal-content">
+				<div class="modal-header"><div class="modal-title" id="removeModalTitle">Remove Asset from Launch</div>
+					<button type="button" class="close" aria-label="Close" data-close-modal><svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#times"></use></svg></button>
+				</div>
+				<div class="modal-body"><p class="mb-0" id="removeMessage"></p></div>
+				<div class="modal-footer">
+					<div class="btn-group">
+						<div class="btn-group-item"><button type="button" class="btn btn-secondary" data-close-modal>Cancel</button></div>
+						<div class="btn-group-item"><button type="button" class="btn btn-primary" id="confirmRemoveBtn">Remove</button></div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<div class="modal-backdrop fade" id="backdrop" hidden></div>
+
+	<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+		<symbol id="angle-left" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M114.106 254.607c0.22 6.936 2.972 13.811 8.272 19.11l227.222 227.221c11.026 11.058 28.94 11.058 39.999 0 11.058-11.026 11.058-28.94 0-39.999l-206.333-206.333c0 0 206.333-206.333 206.333-206.333 11.058-11.059 11.058-28.973 0-39.999-11.058-11.059-28.973-11.059-39.999 0l-227.221 227.221c-5.3 5.3-8.052 12.174-8.273 19.111z"/>
+		</symbol>
+		<symbol id="plus" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M479.82 224.002h-192.41v-191.91c0-17.6-14.4-32-32-32v0c-17.6 0-32 14.4-32 32v191.91h-191.41c-17.6 0-32 14.4-32 32v0c0 17.6 14.4 32 32 32h191.41v191.91c0 17.6 14.4 32 32 32v0c17.6 0 32-14.4 32-32v-191.909h192.41c17.6 0 32-14.4 32-32v0c0-17.6-14.4-32-32-32z"/>
+		</symbol>
+		<symbol id="minus-circle" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M256.4,0c-340.8,0-342.8,512,0,512C595.2,512,599.2,0,256.4,0z M384.7,304H128.1c-64.2,0-63.2-96,0-96h256.6C448.8,208,450.8,304,384.7,304z"/>
+		</symbol>
+		<symbol id="ellipsis-v" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline ellipsis-v-dot-2" d="M319 255.5c0 35.346-28.654 64-64 64s-64-28.654-64-64c0-35.346 28.654-64 64-64s64 28.654 64 64z"/>
+			<path class="lexicon-icon-outline ellipsis-v-dot-3" d="M319 448c0 35.346-28.654 64-64 64s-64-28.654-64-64c0-35.346 28.654-64 64-64s64 28.654 64 64z"/>
+			<path class="lexicon-icon-outline ellipsis-v-dot-1" d="M319 64c0 35.346-28.654 64-64 64s-64-28.654-64-64c0-35.346 28.654-64 64-64s64 28.654 64 64z"/>
+		</symbol>
+		<symbol id="filter" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline filter-border" d="M448.1,89.9V156L256,316.1l0,0L63.9,156V89.9H448.1 M480.2,25.9H31.8c-17.7,0-32,14.3-32,32V186L192,346.1v108.3c0,18.6,18.5,40.8,46.3,28.6l64-32c10.8-5.4,17.7-16.5,17.7-28.6v-76.3L512.2,186V57.9C512.2,40.2,497.9,25.9,480.2,25.9L480.2,25.9z"/>
+		</symbol>
+		<symbol id="caret-bottom" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M103.5,204.3l136.1,136.1c9,9,23.7,9,32.7,0l136.1-136.1c14.6-14.6,4.3-39.5-16.4-39.5H119.9C99.2,164.8,88.9,189.7,103.5,204.3L103.5,204.3z"/>
+		</symbol>
+		<symbol id="caret-left" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M307.6,103.5L171.5,239.6c-9,9-9,23.7,0,32.7l136.1,136.1c14.6,14.6,39.5,4.3,39.5-16.4V119.9C347.1,99.2,322.2,88.9,307.6,103.5L307.6,103.5z"/>
+		</symbol>
+		<symbol id="caret-right" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M204.3,408.4l136.1-136.1c9-9,9-23.7,0-32.7L204.3,103.5c-14.6-14.6-39.5-4.3-39.5,16.4V392C164.8,412.7,189.7,423,204.3,408.4L204.3,408.4z"/>
+		</symbol>
+		<symbol id="search" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M503.254 467.861l-133.645-133.645c27.671-35.13 44.344-79.327 44.344-127.415 0-113.784-92.578-206.362-206.362-206.362s-206.362 92.578-206.362 206.362 92.578 206.362 206.362 206.362c47.268 0 90.735-16.146 125.572-42.969l133.851 133.851c5.002 5.002 11.554 7.488 18.106 7.488s13.104-2.486 18.106-7.488c10.004-10.003 10.004-26.209 0.029-36.183zM52.446 206.801c0-85.558 69.616-155.173 155.173-155.173s155.174 69.616 155.174 155.173-69.616 155.173-155.173 155.173-155.173-69.616-155.173-155.173z"/>
+		</symbol>
+		<symbol id="pencil" viewBox="0 0 512 512">
+			<path class="lexicon-icon-body" fill="none" d="M483,31C466.9,14.9,445.5,6,422.8,6s-44.1,8.9-60.2,24.9L4.1,389.4l4.4,115.3l119.9,1.2L483,151.4C516.2,118.2,516.2,64.2,483,31L483,31z"/>
+			<path class="lexicon-icon-outline" d="M483,31C466.9,14.9,445.5,6,422.8,6s-44.1,8.9-60.2,24.9L4.1,389.4l4.4,115.3l119.9,1.2L483,151.4C516.2,118.2,516.2,64.2,483,31L483,31z M105.1,449l-42-0.4l-1.4-36.5l274.4-274.4l40.1,40.1L105.1,449L105.1,449z M442.9,111.2l-26.4,26.4l-40.1-40.1l26.4-26.4c10.7-10.7,29.4-10.7,40.1,0C453.9,82.2,453.9,100.2,442.9,111.2z"/>
+		</symbol>
+		<symbol id="upload" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline upload-arrow-up" d="M278.9,9.5C272.8,3.4,264.6,0,256,0c-8.6,0-16.8,3.4-22.9,9.5l-71.6,71.6c-12.7,12.7-12.7,33.2,0,45.8c6.3,6.3,14.6,9.5,22.9,9.5s16.6-3.2,22.9-9.5l16.7-16.7V352c0,17.7,14.3,32,32,32c17.7,0,32-14.3,32-32V110.2l16.7,16.7c12.7,12.7,33.2,12.7,45.8,0c12.7-12.7,12.7-33.2,0-45.8L278.9,9.5z"/>
+			<path class="lexicon-icon-outline upload-bracket" d="M416,352c-17.7,0-32,14.3-32,32v64H128v-64c0-17.7-14.3-32-32-32s-32,14.3-32,32v128h384V384C448,366.3,433.7,352,416,352z"/>
+		</symbol>
+		<symbol id="calendar" viewBox="0 0 512 512">
+			<path class="calendar-border lexicon-icon-outline" d="M512,160c0-35-28.7-64-63.7-64l-0.3,0v-64c0-44-64-41-64,0v64h-96v-64c0-40-64-44-64,0v64h-96v-64c0-45-64-40-64,0v64l-0.3,0c-35,0-63.7,29-63.7,64V448c0,35,29,64,64,64h352l96-96V160z M384,448.1v-64h64L384,448.1z M448,320H320v128H64V160h384V320z"/>
+			<rect class="calendar-date lexicon-icon-outline" x="96" y="192" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="160" y="192" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="224" y="192" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="288" y="192" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="352" y="192" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="96" y="256" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="160" y="256" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="224" y="256" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="288" y="256" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="352" y="256" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="96" y="320" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="96" y="384" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="160" y="384" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="160" y="320" width="32" height="32"/>
+			<rect class="calendar-date lexicon-icon-outline" x="224" y="320" width="32" height="32"/>
+		</symbol>
+		<symbol id="paste" viewBox="0 0 512 512">
+			<path class="lexicon-icon-body" fill="none" d="M412,128h-60V68c0-37.4-30.6-68-68-68H100C62.6,0,32,30.6,32,68v248c0,37.4,30.6,68,68,68h60v60c0,37.4,30.6,68,68,68h184c37.4,0,68-30.6,68-68V196C480,158.6,449.4,128,412,128z"/>
+			<path class="lexicon-icon-outline" d="M412,128h-60V68c0-37.4-30.6-68-68-68H100C62.6,0,32,30.6,32,68v248c0,37.4,30.6,68,68,68h60v60c0,37.4,30.6,68,68,68h184c37.4,0,68-30.6,68-68V196C480,158.6,449.4,128,412,128z M160,196v124H96V64h192v64h-60C190.6,128,160,158.6,160,196z M416,448H224V192h192V448z"/>
+		</symbol>
+		<symbol id="info-circle" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M437,75C388.7,26.6,324.4,0,256,0C187.6,0,123.3,26.6,75,75C26.6,123.3,0,187.6,0,256c0,68.4,26.6,132.7,75,181c48.4,48.4,112.6,75,181,75c68.4,0,132.7-26.6,181-75c48.4-48.4,75-112.6,75-181C512,187.6,485.4,123.3,437,75z M288,384c0,17.7-14.3,32-32,32c-17.7,0-32-14.3-32-32V224c0-17.7,14.3-32,32-32c17.7,0,32,14.3,32,32V384z M256,160c-17.7,0-32-14.3-32-32c0-17.7,14.3-32,32-32s32,14.3,32,32C288,145.7,273.7,160,256,160z"/>
+		</symbol>
+		<symbol id="times" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M301.1,256.1L502.3,54.9c30.1-30.1-16.8-73.6-45.2-45.2L255.9,210.8L54.6,9.7C24.6-20.4-19,26.5,9.4,54.9l201.2,201.2L9.3,457.3c-28.9,28.9,15.8,74.6,45.2,45.2l201.3-201.2l201.3,201.2c28.9,28.9,74.2-16.3,45.2-45.2L301.1,256.1z"/>
+		</symbol>
+		<symbol id="order-arrow" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline order-arrow-arrow-down" d="M307.6,431.5l71.6,71.6c11.9,10.8,32.9,11.2,45.8,0l71.6-71.6c29.8-33.6-15.8-74.9-45.8-45.8l-16.7,16.7V31.6c0-42.5-64-42.5-64,0v370.8l-16.7-16.7C321.6,355.8,277.9,400.6,307.6,431.5z"/>
+			<path class="lexicon-icon-outline order-arrow-arrow-up" d="M204.4,80.5L132.8,8.9C120.9-1.8,99.9-2.3,87,8.9L15.4,80.5c-29.8,33.6,15.7,74.9,45.8,45.8l16.7-16.7v370.8c0,42.5,64,42.5,64,0V109.6l16.7,16.7C190.4,156.2,234.1,111.4,204.4,80.5z"/>
+		</symbol>
+		<symbol id="order-arrow-down" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M161.5,367.9l71.6,71.6c11.9,10.8,32.9,11.2,45.8,0l71.6-71.6c29.8-33.6-15.8-74.9-45.8-45.8L288,338.8V96c0-42.5-64-42.5-64,0v242.8l-16.7-16.7C175.5,292.2,131.8,337,161.5,367.9z"/>
+		</symbol>
+		<symbol id="order-arrow-up" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M350.4,143.9l-71.6-71.6c-11.9-10.8-32.9-11.3-45.8,0l-71.6,71.6c-29.8,33.6,15.8,74.9,45.8,45.8l16.7-16.7v242.8c0,42.5,64,42.5,64,0V173l16.7,16.7C336.4,219.5,380.1,174.8,350.4,143.9z"/>
+		</symbol>
+		<symbol id="view" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M499.7,228.2C412.4,101.9,291,96,260.4,96c-3.1,0-10.7,0-14.8,0C210,96,81.3,106.5,3.2,244.5c-9.1,16.1,3.3,30.7,9.2,39.3C99.8,410.1,222.6,416,253.6,416c3.2,0,10.8,0,14.9,0c35.2,0,162.2-10.5,240.2-148.5C517.8,251.4,505.7,236.8,499.7,228.2z M253.1,313.5c-28.2,0-51-22.8-51-51c0-28.2,22.8-51,51-51c28.2,0,51,22.8,51,51C304.1,290.7,281.3,313.5,253.1,313.5z M56,256.6c26.8-42.1,62-72.7,104.9-91c6.6-2.8,13.1-5.2,19.4-7.3c-32.8,23-54.3,61.1-54.3,104.2c0,29.7,10.2,57,27.3,78.7C120.7,325.4,86,299.3,56,256.6z M346,349.3c21.2-22.7,34.3-53.2,34.3-86.8c0-44.2-22.6-83.2-56.9-106c40.9,12.1,91.1,39.2,133,98.9C423.3,307.6,382.1,335,346,349.3z"/>
+		</symbol>
+		<symbol id="check" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M502.091 60.993c-9.909-9.91-25.962-9.91-35.843 0l-336.988 336.988-83.508-83.451c-9.881-9.909-25.962-9.909-35.843 0-9.909 9.909-9.909 25.962 0 35.843l98.257 98.257c2.608 2.608 5.679 4.433 8.924 5.679 4.028 2.464 8.403 4.115 12.952 4.115 6.49 0 12.981-2.464 17.936-7.418l354.112-354.141c9.909-9.909 9.909-25.962 0-35.871l0-0.001z"/>
+		</symbol>
+		<symbol id="check-circle" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M254.2,304.9c49.9-58.2,134-156.4,169.5-197.8l0,0c5.9-6.8,14.6-11.2,24.3-11.2c17.7,0,32,14.3,32,32c0,8-2.9,15.2-7.7,20.8l0,0c-41.7,48.6-150.3,175.4-192,224l0,0c-5.9,6.8-14.6,11.2-24.3,11.2c-8.8,0-16.8-3.6-22.6-9.4c-45.3-45.3-50.7-50.7-96-96c-5.8-5.8-9.4-13.8-9.4-22.6c0-17.7,14.3-32,32-32c8.8,0,16.8,3.6,22.6,9.4C218.2,268.9,229.2,279.9,254.2,304.9z M507.3,207.1c-18.3,21.4-39.5,46.1-60.6,70.6C435.9,373.6,354.7,448,256,448c-106,0-192-86-192-192S150,64,256,64c35.5,0,68.7,9.6,97.2,26.4c15.1-17.6,29.5-34.4,42.1-49.2C355.3,15.2,307.4,0,256,0C114.6,0,0,114.6,0,256s114.6,256,256,256s256-114.6,256-256C512,239.3,510.4,223,507.3,207.1z"/>
+		</symbol>
+		<symbol id="time" viewBox="0 0 512 512">
+			<path class="lexicon-icon-body" fill="none" d="M437,75C388.7,26.6,324.4,0,256,0S123.3,26.6,75,75C26.6,123.3,0,187.6,0,256s26.6,132.7,75,181c48.4,48.4,112.6,75,181,75s132.7-26.6,181-75c48.4-48.4,75-112.6,75-181S485.4,123.3,437,75z"/>
+			<path class="lexicon-icon-outline lx-time-border" d="M437,75C388.7,26.6,324.4,0,256,0S123.3,26.6,75,75C26.6,123.3,0,187.6,0,256s26.6,132.7,75,181c48.4,48.4,112.6,75,181,75s132.7-26.6,181-75c48.4-48.4,75-112.6,75-181S485.4,123.3,437,75z M256,448c-105.9,0-192-86.1-192-192S150.1,64,256,64s192,86.1,192,192S361.9,448,256,448z"/>
+			<path class="lexicon-icon-outline lx-time-hands" d="M180.7,347.3c3.1,3.1,7.2,4.7,11.3,4.7s8.2-1.6,11.3-4.7l48-48c6.3,3,13.3,4.7,20.7,4.7c26.5,0,48-21.5,48-48c0-20.9-13.4-38.7-32-45.3V112c0-8.8-7.2-16-16-16s-16,7.2-16,16v98.7c-18.6,6.6-32,24.4-32,45.3c0,7.4,1.7,14.4,4.7,20.7l-48,48C174.4,330.9,174.4,341.1,180.7,347.3z"/>
+		</symbol>
+		<symbol id="trash" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline lx-trash-body-border" d="M64.4,440.7c0,39.3,31.9,71.3,71.3,71.3h240.6c39.3,0,71.3-31.9,71.3-71.3v-312H64.4V440.7z M128.2,192.6h255.5v231.7c0,13.1-10.7,23.8-23.8,23.8H152c-13.1,0-23.8-10.7-23.8-23.8V192.6z"/>
+			<polygon class="lexicon-icon-outline lx-trash-lid" points="351.8,32.9 351.8,0 160.2,0 160.2,32.9 64.4,32.9 64.4,96.1 447.6,96.1 447.6,32.9 "/>
+			<rect class="lexicon-icon-outline lx-trash-line-2" x="287.9" y="223.6" width="63.9" height="191.6"/>
+			<rect class="lexicon-icon-outline lx-trash-line-1" x="160.2" y="223.6" width="63.9" height="191.6"/>
+		</symbol>
+		<symbol id="shortcut" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline lx-shortcut-border" d="M480,320c-17.6729,0-32,14.3271-32,32v96H64V64h96c17.6729,0,32-14.3271,32-32S177.6729,0,160,0H64C28.7104,0,0,28.7104,0,64v384c0,35.29,28.7104,64,64,64h384c35.29,0,64-28.71,64-64v-96C512,334.3271,497.6729,320,480,320z"/>
+			<path class="lexicon-icon-outline lx-shortcut-arrow" d="M480,0H320c-17.6729,0-32,14.3267-32,32s14.3271,32,32,32h82.7456L265.373,201.3726c-12.4971,12.4971-12.4971,32.7578,0,45.2549C271.6211,252.876,279.8105,256,288,256s16.3789-3.124,22.627-9.3726L448,109.2544V192c0,17.6733,14.3271,32,32,32s32-14.3267,32-32V32C512,14.3267,497.6729,0,480,0z"/>
+		</symbol>
+		<symbol id="rocket" viewBox="0 0 16 16">
+			<path class="lexicon-icon-outline" d="M4.142 10.275c.218.218.225.583.09.86-.134.28-.218.592-.09.72.129.129.44.045.72-.09.278-.135.643-.127.861.09l.395.396-.462.23a3.019 3.019 0 0 1-2.304.165 3.019 3.019 0 0 1 .164-2.304l.231-.462.395.395Zm.775-4.364c-.6 1.095-.992 2.137-1.149 3.047a.226.226 0 0 1-.09.02H.222a.224.224 0 0 1-.158-.382L2.748 5.91h2.17Zm5.169 7.338-2.684 2.684a.224.224 0 0 1-.382-.158v-3.543c.914-.154 1.963-.548 3.066-1.152v2.169Z" />
+			<path class="lexicon-icon-outline" clip-rule="evenodd" d="M14.257 6.048a9.224 9.224 0 0 1-1.42 1.856c-2.013 2.012-4.236 3.313-5.892 3.593L4.5 9.053c.28-1.656 1.58-3.879 3.593-5.891A9.225 9.225 0 0 1 9.95 1.74a4.456 4.456 0 0 0 1.306 3.003 4.455 4.455 0 0 0 3.001 1.305Zm-4.582.275a1.118 1.118 0 1 0-1.58 1.581 1.118 1.118 0 0 0 1.58-1.58Z" fill-rule="evenodd" />
+			<path class="lexicon-icon-outline" d="M15.998 0s-.059 2.644-1.32 5.258a3.679 3.679 0 0 1-2.869-1.069 3.68 3.68 0 0 1-1.07-2.87C13.353.06 16 0 16 0Z" />
+		</symbol>
+		<symbol id="globe" viewBox="0 0 512 512">
+			<path class="lexicon-icon-outline" d="M256,0C115.2,0,0,115.2,0,256s115.2,256,256,256s256-115.2,256-256S396.8,0,256,0z M320,384c12.8,9.6,25.6,76.8,25.6,76.8c-28.8,12.8-73.6,25.2-121.6,16c0,0-32-16-32-60.8s16-67.2-32-96s-86.4-22.4-96-32s-16-38.4,0-64c12.8,0,19.2,0,32,0c0-22.4,0-48,0-64c25.6,0,35.2,0,64,0c19.2-12.8,64-124.8,64-124.8c19.2-6.4,52.8-6.9,64,0C183.3,161.3,348.7,46.7,320,96c-19.2,35.2-96,83.2-96,96s22.4,32,32,32s51.2-64,64-64s41.6,54.4,32,64s-115.2,16-128,32s-16,80,0,96S307.2,374.4,320,384z M425.6,403.2c0,0,25.6-86.4,22.4-115.2s-22.4-60.8-32-64s-25.6,6.4-32,0c0-6.4,0-19.2,0-32c6.4-6.4,67.2-6.4,86.4,0C476.8,195.2,506.5,308.9,425.6,403.2z"></path>
+		</symbol>
+	</svg>
+	<script>
+		(function () {
+			// ---- Seed data ------------------------------------------------------
+			// Assets that exist in Live. Only these can get a delete entry.
+			var LIVE = [
+				{ id: 'home', name: 'Homepage', type: 'Content Page', group: 'Pages', scope: 'Liferay DXP', version: '1.4', modified: '11/20/26' },
+				{ id: 'pricing', name: 'Pricing', type: 'Content Page', group: 'Pages', scope: 'Liferay DXP', version: '1.2', modified: '11/18/26' },
+				{ id: 'about', name: 'About Us', type: 'Content Page', group: 'Pages', scope: 'Liferay DXP', version: '1.1', modified: '06/02/26' },
+				{ id: 'summer-deals', name: 'Summer Deals', type: 'Content Page', group: 'Pages', scope: 'Liferay DXP', version: '1.0', modified: '07/01/26' },
+				{ id: 'old-promo', name: 'Old Promo Landing', type: 'Content Page', group: 'Pages', scope: 'Liferay DXP', version: '1.3', modified: '03/14/25' },
+				{ id: 'careers', name: 'Careers', type: 'Content Page', group: 'Pages', scope: 'Liferay DXP', version: '2.0', modified: '10/05/26' },
+				{ id: 'hero', name: 'Hero Banner', type: 'Web Content', group: 'Content', scope: 'Marketing', version: '2.1', modified: '11/21/26' },
+				{ id: 'summer-banner', name: 'Summer Sale Banner', type: 'Web Content', group: 'Content', scope: 'Marketing', version: '1.0', modified: '07/01/26' },
+				{ id: 'faq', name: 'Product FAQ', type: 'Web Content', group: 'Content', scope: 'Marketing', version: '3.2', modified: '09/12/26' },
+				{ id: 'spring-teaser', name: 'Spring Teaser', type: 'Blog Post', group: 'Content', scope: 'Marketing', version: '1.1', modified: '04/03/26' },
+				{ id: 'flyer', name: 'summer-sale-flyer.pdf', type: 'Document', group: 'Files', scope: 'Liferay DXP', version: '1.0', modified: '07/01/26' },
+				{ id: 'bf-logo', name: 'black-friday-logo.png', type: 'Document', group: 'Files', scope: 'Liferay DXP', version: '1.1', modified: '11/10/26' },
+				{ id: 'terms', name: 'terms-2025.pdf', type: 'Document', group: 'Files', scope: 'Liferay DXP', version: '2.0', modified: '01/08/25' }
+			];
+
+			var LAUNCHES = [
+				{ id: 1, name: 'Black Friday', description: 'Discounts and landing page for the Black Friday weekend.', status: 'In Progress', modified: '11/28/26',
+					entries: [
+						{ assetId: 'home', kind: 'draft', version: '1.5 (draft)', status: 'Ready to Publish', modified: '11/27/26' },
+						{ assetId: 'hero', kind: 'draft', version: '2.2 (draft)', status: 'Ready to Publish', modified: '11/26/26' },
+						{ assetId: 'pricing', kind: 'draft', version: '1.3 (draft)', status: 'Draft', modified: '11/28/26' }
+					] },
+				{ id: 2, name: 'Christmas Campaign', description: 'Christmas banners and gift guide.', status: 'Scheduled', modified: '11/25/26',
+					entries: [
+						{ assetId: 'hero', kind: 'draft', version: '2.2 (draft)', status: 'Ready to Publish', modified: '11/25/26' },
+						{ assetId: 'about', kind: 'draft', version: '1.2 (draft)', status: 'Ready to Publish', modified: '11/24/26' }
+					] },
+				{ id: 3, name: 'Revert of Summer Sale', description: 'Created by reverting Summer Sale.', status: 'In Progress', modified: '11/30/26',
+					entries: [
+						{ assetId: 'home', kind: 'draft', version: '1.5 (draft)', status: 'Ready to Publish', modified: '11/30/26', origin: 'revert' },
+						{ assetId: 'summer-deals', kind: 'delete', status: 'Ready to Publish', modified: '11/30/26', origin: 'revert' },
+						{ assetId: 'summer-banner', kind: 'delete', status: 'Ready to Publish', modified: '11/30/26', origin: 'revert' }
+					] },
+				{ id: 4, name: 'Spring Sale', description: 'Spring discounts announcement.', status: 'Published', modified: '04/03/26',
+					entries: [
+						{ assetId: 'spring-teaser', kind: 'draft', version: '1.1', status: 'Published', modified: '04/03/26' }
+					] }
+			];
+
+			var STATUS_LABEL = { 'In Progress': 'label-info', 'Scheduled': 'label-warning', 'Published': 'label-success', 'Ready to Publish': 'label-success', 'Draft': 'label-secondary' };
+
+			var current = null;
+			var pickerTab = 'all';
+			var picked = [];
+			var pendingRemove = null;
+
+			function $(id) { return document.getElementById(id); }
+			function asset(id) { return LIVE.filter(function (a) { return a.id === id; })[0]; }
+			function icon(name, size) { return '<svg class="lexicon-icon" style="width:' + (size || 16) + 'px;height:' + (size || 16) + 'px" viewBox="0 0 512 512"><use xlink:href="#' + name + '"></use></svg>'; }
+			function label(text) { return '<span class="label ' + (STATUS_LABEL[text] || 'label-secondary') + '"><span class="label-item label-item-expand">' + text + '</span></span>'; }
+			function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+			function today() { var d = new Date(); return (d.getMonth() + 1 + '').padStart(2, '0') + '/' + (d.getDate() + '').padStart(2, '0') + '/' + String(d.getFullYear()).slice(2); }
+
+			function toast(text, kind) {
+				var el = document.createElement('div');
+				el.className = 'toast-msg' + (kind === 'info' ? ' info' : '');
+				el.innerHTML = icon(kind === 'info' ? 'info-circle' : 'check-circle') + '<span>' + text + '</span>';
+				$('toastWrap').appendChild(el);
+				setTimeout(function () { el.remove(); }, 4500);
+			}
+
+			// ---- Launches list ---------------------------------------------------
+			function renderList() {
+				$('launchRows').innerHTML = LAUNCHES.map(function (l) {
+					var del = l.entries.filter(function (e) { return e.kind === 'delete'; }).length;
+					return '<tr>' +
+						'<td class="table-cell-expand-small table-cell-minw-200 table-title"><button type="button" class="launch-link" data-open="' + l.id + '">' + esc(l.name) + '</button></td>' +
+						'<td class="table-cell-expand table-cell-minw-300 text-secondary">' + esc(l.description) + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + l.entries.length + (del ? ' <span class="text-danger small">(' + del + ' delete)</span>' : '') + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + l.modified + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + label(l.status) + '</td>' +
+					'</tr>';
+				}).join('');
+				$('launchSummary').textContent = '1 to ' + LAUNCHES.length + ' of ' + LAUNCHES.length + ' launches';
+			}
+
+			// ---- Launch page -------------------------------------------------------
+			function openLaunch(id) {
+				current = LAUNCHES.filter(function (l) { return l.id === id; })[0];
+				$('viewList').hidden = true;
+				$('viewLaunch').hidden = false;
+				$('navList').classList.remove('active');
+				renderLaunch();
+				window.scrollTo(0, 0);
+			}
+
+			function showList() {
+				current = null;
+				closeMenu();
+				$('viewLaunch').hidden = true;
+				$('viewList').hidden = false;
+				$('navList').classList.add('active');
+				renderList();
+			}
+
+			function renderLaunch() {
+				var l = current, readOnly = l.status === 'Published';
+				$('launchTitle').textContent = l.name;
+				$('launchStatus').innerHTML = label(l.status);
+				$('launchDescription').textContent = l.description;
+				$('addBtn').disabled = readOnly;
+				$('addBtn').title = readOnly ? 'A Published Launch can’t be changed' : '';
+				$('publishBtn').disabled = readOnly;
+
+				var del = l.entries.filter(function (e) { return e.kind === 'delete'; }).length;
+				$('assetSummary').textContent = l.entries.length + ' of 1,000 assets' + (del ? ' · ' + del + ' delete entr' + (del > 1 ? 'ies' : 'y') : '');
+				$('assetPagination').textContent = (l.entries.length ? '1 to ' + l.entries.length + ' of ' + l.entries.length : '0 of 0') + ' assets';
+
+				if (!l.entries.length) {
+					$('assetRows').innerHTML = '<tr><td colspan="8" class="text-center text-secondary" style="padding:32px">No assets yet. Click Add to add one.</td></tr>';
+					return;
+				}
+
+				$('assetRows').innerHTML = l.entries.map(function (e, i) {
+					var a = asset(e.assetId), isDel = e.kind === 'delete';
+					var name = isDel
+						? '<span class="delete-name">' + esc(a.name) + '</span><span class="delete-tag">' + icon('trash', 10) + 'Delete entry</span>'
+						: esc(a.name);
+					if (e.justAdded) name += ' <span class="label label-info ml-1"><span class="label-item label-item-expand">Just added</span></span>';
+					var origin = e.origin === 'revert' ? '<span class="origin-note">Added by the revert</span>' : (isDel ? '<span class="origin-note">Added by a user</span>' : '');
+					return '<tr class="' + (isDel ? 'row-delete' : '') + '">' +
+						'<td class="table-cell-expand-small table-cell-minw-200 table-title">' + name + origin + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + (isDel ? '<span class="label label-danger"><span class="label-item label-item-expand">Delete</span></span>' : 'Update') + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + (isDel ? a.version + ' <span class="text-secondary">(Live)</span>' : e.version) + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + a.type + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + a.scope + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + e.modified + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + label(e.status) + '</td>' +
+						'<td class="lfr-entry-action-column">' + (readOnly ? '' :
+							'<button type="button" class="component-action btn btn-monospaced btn-unstyled" aria-label="Remove ' + esc(a.name) + ' from the Launch" title="Remove from Launch" data-remove="' + i + '">' + icon('minus-circle') + '</button>') +
+						'</td>' +
+					'</tr>';
+				}).join('');
+			}
+
+			// ---- Add menu ----------------------------------------------------------
+			function closeMenu() { $('addMenu').hidden = true; $('addBtn').setAttribute('aria-expanded', 'false'); }
+			$('addBtn').addEventListener('click', function (ev) {
+				ev.stopPropagation();
+				var open = $('addMenu').hidden;
+				$('addMenu').hidden = !open;
+				$('addBtn').setAttribute('aria-expanded', String(open));
+			});
+			$('addMenu').addEventListener('click', function (ev) {
+				var item = ev.target.closest('[data-add]');
+				if (!item) return;
+				closeMenu();
+				var what = item.getAttribute('data-add');
+				if (what === 'delete') openPicker();
+				else toast('This opens the existing ' + what + ' selector, which isn’t part of this mockup.', 'info');
+			});
+			document.addEventListener('click', function (ev) { if (!ev.target.closest('.add-wrap')) closeMenu(); });
+
+			// ---- Delete entry modal ------------------------------------------------
+			function otherLaunchWith(assetId) {
+				return LAUNCHES.filter(function (l) {
+					return l !== current && l.status !== 'Published' && l.entries.some(function (e) { return e.assetId === assetId; });
+				})[0];
+			}
+
+			function openPicker() {
+				picked = [];
+				pickerTab = 'all';
+				$('pickerSearch').value = '';
+				$('modalLaunchName').textContent = current.name;
+				document.querySelectorAll('#typeTabs .nav-link').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-tab') === 'all'); });
+				renderPicker();
+				showModal('deleteModal');
+				setTimeout(function () { $('pickerSearch').focus(); }, 50);
+			}
+
+			function renderPicker() {
+				var q = $('pickerSearch').value.trim().toLowerCase();
+				var rows = LIVE.filter(function (a) {
+					return (pickerTab === 'all' || a.group === pickerTab) && (!q || a.name.toLowerCase().indexOf(q) > -1);
+				});
+				if (!rows.length) {
+					$('pickerRows').innerHTML = '<tr><td colspan="6" class="text-center text-secondary" style="padding:24px">No assets found.</td></tr>';
+				}
+				else {
+					$('pickerRows').innerHTML = rows.map(function (a) {
+						var inLaunch = current.entries.filter(function (e) { return e.assetId === a.id; })[0];
+						var other = otherLaunchWith(a.id);
+						var sel = picked.indexOf(a.id) > -1;
+						var note = inLaunch
+							? '<span class="origin-note">Already in this Launch' + (inLaunch.kind === 'delete' ? ' as a delete entry' : ' as a draft') + '</span>'
+							: (other ? '<span class="warn-note">Also in “' + esc(other.name) + '”. Deleting it affects that Launch.</span>' : '');
+						return '<tr class="' + (inLaunch ? 'row-disabled' : '') + (sel ? ' row-selected' : '') + '" data-pick="' + a.id + '">' +
+							'<td class="lfr-checkbox-column"><div class="custom-control custom-checkbox"><label>' +
+								'<input class="custom-control-input" type="checkbox" aria-label="Select ' + esc(a.name) + '"' + (sel ? ' checked' : '') + (inLaunch ? ' disabled' : '') + ' data-pick-box="' + a.id + '">' +
+								'<span class="custom-control-label"></span></label></div></td>' +
+							'<td class="table-cell-expand table-title">' + esc(a.name) + note + '</td>' +
+							'<td class="table-cell-ws-nowrap">' + a.type + '</td>' +
+							'<td class="table-cell-ws-nowrap">' + a.scope + '</td>' +
+							'<td class="table-cell-ws-nowrap">' + a.version + '</td>' +
+							'<td class="table-cell-ws-nowrap">' + a.modified + '</td>' +
+						'</tr>';
+					}).join('');
+				}
+				var n = picked.length;
+				$('selectedSummary').textContent = n ? n + ' asset' + (n > 1 ? 's' : '') + ' selected: ' + picked.map(function (id) { return asset(id).name; }).join(', ') : 'No assets selected';
+				$('confirmDeleteBtn').disabled = !n;
+				$('confirmDeleteBtn').textContent = n > 1 ? 'Add ' + n + ' Delete Entries' : 'Add Delete Entry';
+			}
+
+			function togglePick(id) {
+				if (current.entries.some(function (e) { return e.assetId === id; })) return;
+				var i = picked.indexOf(id);
+				if (i > -1) picked.splice(i, 1); else picked.push(id);
+				renderPicker();
+			}
+
+			$('pickerRows').addEventListener('click', function (ev) {
+				var row = ev.target.closest('[data-pick]');
+				if (!row) return;
+				ev.preventDefault();
+				togglePick(row.getAttribute('data-pick'));
+			});
+			$('pickerSearch').addEventListener('input', renderPicker);
+			$('typeTabs').addEventListener('click', function (ev) {
+				var t = ev.target.closest('[data-tab]');
+				if (!t) return;
+				pickerTab = t.getAttribute('data-tab');
+				document.querySelectorAll('#typeTabs .nav-link').forEach(function (x) { x.classList.toggle('active', x === t); });
+				renderPicker();
+			});
+			$('confirmDeleteBtn').addEventListener('click', function () {
+				if (!picked.length) return;
+				current.entries.forEach(function (e) { delete e.justAdded; });
+				picked.forEach(function (id) {
+					current.entries.push({ assetId: id, kind: 'delete', status: 'Ready to Publish', modified: today(), justAdded: true });
+				});
+				current.modified = today();
+				var n = picked.length;
+				hideModals();
+				renderLaunch();
+				toast(n + ' delete entr' + (n > 1 ? 'ies were' : 'y was') + ' added to “' + esc(current.name) + '”. The asset' + (n > 1 ? 's stay' : ' stays') + ' in Live until the Launch is published.');
+			});
+
+			// ---- Remove from Launch ------------------------------------------------
+			$('assetRows').addEventListener('click', function (ev) {
+				var b = ev.target.closest('[data-remove]');
+				if (!b) return;
+				pendingRemove = Number(b.getAttribute('data-remove'));
+				var e = current.entries[pendingRemove], a = asset(e.assetId);
+				$('removeMessage').textContent = e.kind === 'delete'
+					? '“' + a.name + '” will be removed from this Launch. It won’t be deleted and stays in Live.'
+					: '“' + a.name + '” will be removed from this Launch only. The asset will not be deleted and stays available, with all its versions, outside the Launch.';
+				showModal('removeModal');
+			});
+			$('confirmRemoveBtn').addEventListener('click', function () {
+				var e = current.entries.splice(pendingRemove, 1)[0];
+				current.modified = today();
+				hideModals();
+				renderLaunch();
+				toast('“' + esc(asset(e.assetId).name) + '” was removed from “' + esc(current.name) + '”.');
+			});
+
+			// ---- Modals --------------------------------------------------------------
+			function showModal(id) {
+				hideModals();
+				var m = $(id);
+				m.hidden = false;
+				m.classList.add('show');
+				$('backdrop').hidden = false;
+				$('backdrop').classList.add('show');
+			}
+			function hideModals() {
+				['deleteModal', 'removeModal'].forEach(function (id) { $(id).hidden = true; $(id).classList.remove('show'); });
+				$('backdrop').hidden = true;
+				$('backdrop').classList.remove('show');
+			}
+			document.addEventListener('click', function (ev) {
+				if (ev.target.closest('[data-close-modal]')) hideModals();
+				else if (ev.target.classList && ev.target.classList.contains('modal')) hideModals();
+			});
+			document.addEventListener('keydown', function (ev) {
+				if (ev.key !== 'Escape') return;
+				if (!$('addMenu').hidden) closeMenu(); else hideModals();
+			});
+
+			// ---- Navigation and placeholders -----------------------------------------
+			document.addEventListener('click', function (ev) {
+				var o = ev.target.closest('[data-open]');
+				if (o) openLaunch(Number(o.getAttribute('data-open')));
+				var n = ev.target.closest('[data-nav]');
+				if (n) showList();
+			});
+			$('previewBtn').addEventListener('click', function () { toast('Preview would show the site with the delete-entry assets removed. Not part of this mockup.', 'info'); });
+			$('publishBtn').addEventListener('click', function () { toast('Publishing isn’t part of this mockup. It would delete the delete-entry assets from Live.', 'info'); });
+			$('newLaunchBtn').addEventListener('click', function () { toast('Creating Launches isn’t part of this mockup.', 'info'); });
+
+			renderList();
+		})();
+	</script>
+</body>
+</html>
