@@ -47,7 +47,6 @@
 		.picker-table td, .picker-table th { vertical-align: middle; }
 		tr.row-disabled td { color: #a7a9bc; }
 		tr.row-selected td { background-color: #f0f5ff !important; }
-		.warn-note { display: block; font-size: .75rem; color: #b95000; }
 		.modal-footer .selected-summary { margin-right: auto; color: #6b6c7e; font-size: .875rem; }
 
 		/* Toast */
@@ -173,15 +172,20 @@
 			<div class="pagination-bar mt-3"><span class="text-secondary" id="assetPagination"></span></div>
 
 			<div class="questions">
-				<h3>Still to define (LPD-118589)</h3>
+				<h3>Decided (LPD-118589, 2026-12-02)</h3>
 				<ul>
-					<li>Is <b>Add → Delete entry</b> the only way, or should assets also offer “Delete in Launch” from their own actions?</li>
-					<li>Which asset types support delete entries? This mockup lists Pages, Content and Files.</li>
-					<li>Who can add one: users with the asset’s delete permission only?</li>
-					<li>An asset with a draft in another Launch can be selected here, with a warning. Should it be blocked instead?</li>
-					<li>Delete entries added by a user are Ready to Publish right away in this mockup, as the ones a revert creates. Is that right?</li>
-					<li>Does publishing delete the asset permanently or move it to the Recycle Bin?</li>
-					<li>Links to the asset from content outside the Launch: warn, block, or delete anyway?</li>
+					<li>Users add delete entries only from the Launch, with <b>Add → Delete entry</b>. Assets don’t offer a “Delete in Launch” action.</li>
+					<li>Only assets in Live, of the types the Launch supports, can get a delete entry.</li>
+					<li>Anyone who can edit the Launch can add one. The publisher (or whoever scheduled the publish) needs Delete permission on each asset, or the publish is blocked.</li>
+					<li>An asset is in a Launch once: as a draft or as a delete entry, never both.</li>
+					<li>The same asset can be in other Launches, with no warning. The first Launch to publish wins; if the delete publishes first, the other Launches’ entries show “Asset no longer in Live”.</li>
+					<li>Publishing deletes like a normal delete: Recycle Bin when the type supports it, permanent otherwise. Links from other content don’t block or warn.</li>
+					<li>A revert doesn’t bring back deleted assets: they show “Previous version no longer available”.</li>
+				</ul>
+				<h3 class="mt-3">Still open</h3>
+				<ul>
+					<li>Delete entries added by a user are Ready to Publish right away in this mockup, like the ones a revert creates. Is that right?</li>
+					<li>Do Pages support the Recycle Bin today?</li>
 				</ul>
 			</div>
 		</div>
@@ -505,7 +509,7 @@
 						'<td class="table-cell-ws-nowrap">' + a.scope + '</td>' +
 						'<td class="table-cell-ws-nowrap">' + e.modified + '</td>' +
 						'<td class="table-cell-ws-nowrap">' + label(e.status) + '</td>' +
-						'<td class="lfr-entry-action-column">' + (readOnly ? '' :
+						'<td class="lfr-entry-action-column">' + (isDel ? '<button type="button" class="component-action btn btn-monospaced btn-unstyled" aria-label="View ' + esc(a.name) + ' in Live" title="View in Live" data-view-live="' + i + '">' + icon('shortcut') + '</button>' : '') + (readOnly ? '' :
 							'<button type="button" class="component-action btn btn-monospaced btn-unstyled" aria-label="Remove ' + esc(a.name) + ' from the Launch" title="Remove from Launch" data-remove="' + i + '">' + icon('minus-circle') + '</button>') +
 						'</td>' +
 					'</tr>';
@@ -531,12 +535,6 @@
 			document.addEventListener('click', function (ev) { if (!ev.target.closest('.add-wrap')) closeMenu(); });
 
 			// ---- Delete entry modal ------------------------------------------------
-			function otherLaunchWith(assetId) {
-				return LAUNCHES.filter(function (l) {
-					return l !== current && l.status !== 'Published' && l.entries.some(function (e) { return e.assetId === assetId; });
-				})[0];
-			}
-
 			function openPicker() {
 				picked = [];
 				pickerTab = 'all';
@@ -559,11 +557,10 @@
 				else {
 					$('pickerRows').innerHTML = rows.map(function (a) {
 						var inLaunch = current.entries.filter(function (e) { return e.assetId === a.id; })[0];
-						var other = otherLaunchWith(a.id);
 						var sel = picked.indexOf(a.id) > -1;
 						var note = inLaunch
 							? '<span class="origin-note">Already in this Launch' + (inLaunch.kind === 'delete' ? ' as a delete entry' : ' as a draft') + '</span>'
-							: (other ? '<span class="warn-note">Also in “' + esc(other.name) + '”. Deleting it affects that Launch.</span>' : '');
+							: '';
 						return '<tr class="' + (inLaunch ? 'row-disabled' : '') + (sel ? ' row-selected' : '') + '" data-pick="' + a.id + '">' +
 							'<td class="lfr-checkbox-column"><div class="custom-control custom-checkbox"><label>' +
 								'<input class="custom-control-input" type="checkbox" aria-label="Select ' + esc(a.name) + '"' + (sel ? ' checked' : '') + (inLaunch ? ' disabled' : '') + ' data-pick-box="' + a.id + '">' +
@@ -618,6 +615,8 @@
 
 			// ---- Remove from Launch ------------------------------------------------
 			$('assetRows').addEventListener('click', function (ev) {
+				var v = ev.target.closest('[data-view-live]');
+				if (v) { toast('This opens “' + esc(asset(current.entries[Number(v.getAttribute('data-view-live'))].assetId).name) + '” in Live, in a new tab. Not part of this mockup.', 'info'); return; }
 				var b = ev.target.closest('[data-remove]');
 				if (!b) return;
 				pendingRemove = Number(b.getAttribute('data-remove'));
