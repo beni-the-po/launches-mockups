@@ -178,13 +178,13 @@
 					<li>Only assets in Live, of the types the Launch supports, can get a delete entry.</li>
 					<li>Anyone who can edit the Launch can add one. The publisher (or whoever scheduled the publish) needs Delete permission on each asset, or the publish is blocked.</li>
 					<li>An asset is in a Launch once: as a draft or as a delete entry, never both.</li>
+					<li>Delete entries have no status: they don’t need to be marked Ready to Publish and are applied whenever the Launch is published.</li>
 					<li>The same asset can be in other Launches, with no warning. The first Launch to publish wins; if the delete publishes first, the other Launches’ entries show “Asset no longer in Live”.</li>
 					<li>Publishing deletes like a normal delete: Recycle Bin when the type supports it, permanent otherwise. Links from other content don’t block or warn.</li>
 					<li>A revert doesn’t bring back deleted assets: they show “Previous version no longer available”.</li>
 				</ul>
 				<h3 class="mt-3">Still open</h3>
 				<ul>
-					<li>Delete entries added by a user are Ready to Publish right away in this mockup, like the ones a revert creates. Is that right?</li>
 					<li>Do Pages support the Recycle Bin today?</li>
 				</ul>
 			</div>
@@ -411,8 +411,8 @@
 				{ id: 3, name: 'Revert of Summer Sale', description: 'Created by reverting Summer Sale.', status: 'In Progress', modified: '11/30/26',
 					entries: [
 						{ assetId: 'home', kind: 'draft', version: '1.5 (draft)', status: 'Ready to Publish', modified: '11/30/26', origin: 'revert' },
-						{ assetId: 'summer-deals', kind: 'delete', status: 'Ready to Publish', modified: '11/30/26', origin: 'revert' },
-						{ assetId: 'summer-banner', kind: 'delete', status: 'Ready to Publish', modified: '11/30/26', origin: 'revert' }
+						{ assetId: 'summer-deals', kind: 'delete', modified: '11/30/26', origin: 'revert' },
+						{ assetId: 'summer-banner', kind: 'delete', modified: '11/30/26', origin: 'revert' }
 					] },
 				{ id: 4, name: 'Spring Sale', description: 'Spring discounts announcement.', status: 'Published', modified: '04/03/26',
 					entries: [
@@ -508,7 +508,7 @@
 						'<td class="table-cell-ws-nowrap">' + a.type + '</td>' +
 						'<td class="table-cell-ws-nowrap">' + a.scope + '</td>' +
 						'<td class="table-cell-ws-nowrap">' + e.modified + '</td>' +
-						'<td class="table-cell-ws-nowrap">' + label(e.status) + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + (isDel ? '<span class="text-secondary">—</span>' : label(e.status)) + '</td>' +
 						'<td class="lfr-entry-action-column">' + (isDel ? '<button type="button" class="component-action btn btn-monospaced btn-unstyled" aria-label="View ' + esc(a.name) + ' in Live" title="View in Live" data-view-live="' + i + '">' + icon('shortcut') + '</button>' : '') + (readOnly ? '' :
 							'<button type="button" class="component-action btn btn-monospaced btn-unstyled" aria-label="Remove ' + esc(a.name) + ' from the Launch" title="Remove from Launch" data-remove="' + i + '">' + icon('minus-circle') + '</button>') +
 						'</td>' +
@@ -604,7 +604,7 @@
 				if (!picked.length) return;
 				current.entries.forEach(function (e) { delete e.justAdded; });
 				picked.forEach(function (id) {
-					current.entries.push({ assetId: id, kind: 'delete', status: 'Ready to Publish', modified: today(), justAdded: true });
+					current.entries.push({ assetId: id, kind: 'delete', modified: today(), justAdded: true });
 				});
 				current.modified = today();
 				var n = picked.length;
