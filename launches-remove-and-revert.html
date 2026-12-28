@@ -236,6 +236,7 @@ const CHECKS=[
  ['perm','Publish without permission','You are Leo. Publish: it’s blocked, and the entry and Error Details say why.',()=>{allReady();S.role='leo';open(1)}],
  ['fail','A publish that fails','Publish: everything is rolled back and the Launch stays Draft.',()=>{allReady();S.fail=true;open(1)}],
  ['sched','A scheduled publish','Click “Run scheduled publish” in the top bar.',()=>{}],
+ ['back','Change a Scheduled Launch','Add or take out a “Remove from Live” entry. A warning says the Launch will go back to Draft.',()=>open(2)],
  ['Revert a Launch'],
  ['cancel','Open Revert and cancel','Nothing changes.',()=>{allReady();instant(S.L[0])}],
  ['revert','Revert a Launch','Updated and removed assets go back. New ones expire or are unpublished.',()=>{allReady();instant(S.L[0])}],
@@ -297,6 +298,7 @@ function modalHTML(){
   const C='<button class="btn btn-secondary" data-go="close">Cancel</button>';
   if(m.t==='publish'){t='Publish Launch';b='<p class="mb-0">Are you sure you want to publish this launch?</p>';f=C+`<button class="btn btn-primary" data-go="doPublish" data-x="${l.id}">Publish</button>`}
   if(m.t==='unschedule'){t='Unschedule Launch';b=`<p class="mb-0">“${esc(l.n)}” will go back to Draft and won’t be published automatically.</p>`;f=C+`<button class="btn btn-primary" data-go="doUnschedule" data-x="${l.id}">Unschedule</button>`}
+  if(m.t==='warn'){t=m.go==='take'?'Remove from Launch':'Remove from Live';b=`<div class="alert alert-warning mb-0" role="alert"><span class="alert-indicator mr-2">${ic('warning-full')}</span>This Launch is scheduled for ${fmt(l.date)}. If you continue, it will go back to Draft and you will need to schedule it again.</div>`;f=C+`<button class="btn btn-primary" data-go="doWarn">Continue</button>`}
   if(m.t==='delete'){t='Delete Launch';b=`<p class="mb-0">Deleting “${esc(l.n)}” discards the drafts it holds for its ${l.e.length} entries. The approved versions of those assets are not affected.</p>`;f=C+`<button class="btn btn-danger" data-go="doDelete" data-x="${l.id}">Delete</button>`}
   if(m.t==='new'||m.t==='details'){t=m.t==='new'?'New Launch':'Edit Launch Details';b=`<div class="form-group"><label for="ln">Name</label><input class="form-control" id="ln" value="${l?esc(l.n):''}"></div><div class="form-group mb-0"><label for="ld">Description</label><textarea class="form-control" id="ld">${l?esc(l.d):''}</textarea></div>`;f=C+`<button class="btn btn-primary" data-go="saveDetails" data-x="${l?l.id:0}">Save</button>`}
   if(m.t==='schedule'){const d=new Date(Date.now()+864e5);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());t='Schedule '+esc(l.n);b=`<p class="text-3 text-secondary">All entries must be ready to publish by the scheduled date and time. Otherwise, the launch will not be published.</p><label for="dt">Date and Time</label><input class="form-control" id="dt" type="datetime-local" value="${d.toISOString().slice(0,16)}">`;f=C+`<button class="btn btn-primary" data-go="doSchedule" data-x="${l.id}">Schedule</button>`}
@@ -322,7 +324,7 @@ function render(){
   const f=document.activeElement,fk=f&&f.id?'#'+f.id:f&&f.dataset&&f.dataset.go?`[data-go="${f.dataset.go}"]${f.dataset.x?`[data-x="${f.dataset.x}"]`:''}`:'',pos=f&&f.id==='q'?f.selectionStart:0,sc=$('#panel').scrollTop;
   if(UI.view==='launch'&&!L())UI.view='list';
   const due=S.L.some(l=>l.s==='Scheduled'&&!l.busy);
-  $('#review').innerHTML=`<b>Mockup</b><label for="role">Signed in as <select id="role">${Object.keys(U).map(k=>`<option value="${k}" ${k===S.role?'selected':''}>${U[k].n}: ${U[k].r}</option>`).join('')}</select></label><label for="fail"><input type="checkbox" id="fail" ${S.fail?'checked':''}> Next publish or revert fails</label><span class="end"><button data-go="fire" ${due?'':'disabled'}>Run scheduled publish</button><button data-go="panel" aria-expanded="${!!UI.panel}">Check the process (${Object.keys(S.done).length}/12)</button><button data-go="reset">Start over</button></span>`;
+  $('#review').innerHTML=`<b>Mockup</b><label for="role">Signed in as <select id="role">${Object.keys(U).map(k=>`<option value="${k}" ${k===S.role?'selected':''}>${U[k].n}: ${U[k].r}</option>`).join('')}</select></label><label for="fail"><input type="checkbox" id="fail" ${S.fail?'checked':''}> Next publish or revert fails</label><span class="end"><button data-go="fire" ${due?'':'disabled'}>Run scheduled publish</button><button data-go="panel" aria-expanded="${!!UI.panel}">Check the process (${Object.keys(S.done).length}/13)</button><button data-go="reset">Start over</button></span>`;
   $('#side').innerHTML=`<div class="top"><button aria-label="Hide menu" data-go="nav">${ic('product-menu-open')}</button>Applications</div>${NAV.map(n=>n?`<a class="${n[2]?'on':''}" ${n[2]?'href="#" data-go="list"':''}>${ic(n[0])}${n[1]}</a>`:'<h3>Workflow</h3>').join('')}`;
   $('#main').innerHTML=UI.view==='list'?viewList():viewLaunch();
   const had=$('#modal').innerHTML;$('#modal').innerHTML=modalHTML();panel();$('#panel').scrollTop=sc;
@@ -330,6 +332,8 @@ function render(){
   else if(fk){const n=$(fk);if(n){n.focus({preventScroll:true});if(n.id==='q')n.setSelectionRange(pos,pos)}}
 }
 /* ---------- actions ---------- */
+/* Changing a Remove from Live entry in a Scheduled Launch sends it back to Draft, after a warning */
+const warn=(l,go,x)=>{if(l.s!=='Scheduled')return false;UI.modal={t:'warn',id:l.id,go,x,k:'rem'};return true};
 const dlg=t=>x=>{UI.modal={t,id:+x}};
 const G={
   list:()=>{UI.view='list';UI.q=''},open:x=>{open(+x);UI.q=''},err:x=>{open(+x,'errors');UI.q=''},tab:x=>{UI.tab=x;UI.q=''},nav:()=>document.body.classList.toggle('nav-off'),
@@ -337,8 +341,8 @@ const G={
   publish:dlg('publish'),schedule:dlg('schedule'),unschedule:dlg('unschedule'),revert:dlg('revert'),delete:dlg('delete'),details:dlg('details'),new:()=>{UI.modal={t:'new',id:0}},
   preview:x=>{UI.modal={t:'preview',id:+x};if(S.L.find(l=>l.id==x).e.some(e=>e.k==='rem'))tick('preview')},
   pick:x=>{UI.sel=[];UI.modal={t:'pick',k:x,id:UI.id}},
-  doPick:()=>{const l=L(),r=UI.modal.k==='rem';UI.sel.forEach(a=>l.e.push(r?rem(a):upd(a,false)));if(r)tick('add');toast('success',r?`Added to “${esc(l.n)}”. The assets stay in Live until it’s published.`:`Added to “${esc(l.n)}”.`);UI.modal=null},
-  take:x=>{const e=L().e.splice(+x,1)[0];if(e.k==='rem')tick('take');toast('success',`${nm(e.a)} was removed from the Launch.${on(e.a)?' It stays in Live.':''}`)},
+  doPick:()=>{const l=L(),r=UI.modal.k==='rem';if(r&&warn(l,'doPick'))return;UI.sel.forEach(a=>l.e.push(r?rem(a):upd(a,false)));if(r)tick('add');toast('success',r?`Added to “${esc(l.n)}”. The assets stay in Live until it’s published.`:`Added to “${esc(l.n)}”.`);UI.modal=null},
+  take:x=>{if(L().e[+x].k==='rem'&&warn(L(),'take',x))return;const e=L().e.splice(+x,1)[0];if(e.k==='rem')tick('take');toast('success',`${nm(e.a)} was removed from the Launch.${on(e.a)?' It stays in Live.':''}`)},
   ready:x=>{const e=L().e[+x];e.ready=!e.ready},
   look:a=>toast('success',`${nm(a)} is in Live, version ${v(S.live[a].v)}. The product would open it here.`),
   doPublish:x=>run(S.L.find(l=>l.id==x),'Publishing',S.role),doRevert:x=>run(S.L.find(l=>l.id==x),'Reverting'),
@@ -347,6 +351,7 @@ const G={
   doUnschedule:x=>{const l=S.L.find(l=>l.id==x);l.s='Draft';l.date=0;UI.modal=null;toast('success','Your request completed successfully.')},
   doDelete:x=>{S.L=S.L.filter(l=>l.id!=x);UI.modal=null;UI.view='list'},
   saveDetails:x=>{const n=$('#ln').value.trim(),d=$('#ld').value.trim();if(!n)return $('#ln').focus();if(+x){const l=S.L.find(l=>l.id==x);l.n=n;l.d=d;UI.modal=null}else{S.L.unshift({id:++S.next,n,d,s:'Draft',e:[]});UI.modal=null;open(S.next)}},
+  doWarn:()=>{const m=UI.modal,l=L();l.s='Draft';l.date=0;l.by='';UI.modal={k:m.k};G[m.go](m.x);UI.modal=null;tick('back');toast('success',`“${esc(l.n)}” is Draft again. Schedule it to publish it automatically.`)},
   panel:()=>{UI.panel=!UI.panel},reset:()=>{const p=UI.panel;reset();UI.panel=p},
   setup:i=>{const d=S.done;reset(d);UI.panel=innerWidth>1100;CHECKS[i][3]();S.done=JSON.parse(JSON.stringify(d))}
 };
