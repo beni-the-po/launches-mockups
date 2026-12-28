@@ -3,7 +3,7 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Launch Delete Entry</title>
+	<title>Launch Remove from Live</title>
 	<link rel="stylesheet" href="atlas.css">
 	<style>
 		body { background-color: #f7f8f9; margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -30,11 +30,8 @@
 		.dropdown-item.delete-entry-item { color: #da1414; }
 		.dropdown-item-new { margin-left: .5rem; font-size: .625rem; font-weight: 700; padding: 1px 6px; border-radius: 3px; background: #fff2e5; color: #b95000; text-transform: uppercase; letter-spacing: .03em; vertical-align: 1px; }
 
-		/* Delete entry rows */
+		/* Remove from Live rows */
 		tr.row-delete td { background-color: #fff8f8 !important; }
-		.delete-name { text-decoration: line-through; text-decoration-color: rgba(218,20,20,.6); }
-		.delete-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: .5rem; font-size: .6875rem; font-weight: 600; color: #da1414; background: #feefef; border: 1px solid #f3b6b6; border-radius: 3px; padding: 0 6px; white-space: nowrap; text-decoration: none; }
-		.delete-tag .lexicon-icon { width: 10px; height: 10px; }
 		.origin-note { display: block; font-size: .75rem; color: #6b6c7e; }
 
 		/* Modal */
@@ -64,7 +61,7 @@
 <body>
 	<div class="review-toolbar">
 		<strong>Mockup</strong>
-		<span>Delete entries in Launches · <a href="https://liferay.atlassian.net/browse/LPD-118589" target="_blank" rel="noopener">LPD-118589</a> · proposal for AC8 (how a delete entry is added)</span>
+		<span>Remove Assets from Live with Launches · <a href="https://liferay.atlassian.net/browse/LPD-118589" target="_blank" rel="noopener">LPD-118589</a> · AC7 (how a “Remove from Live” entry is added)</span>
 		<span class="seg" style="margin-left:auto">
 			<span>View:</span>
 			<button type="button" data-nav="list" class="active" id="navList">Launches</button>
@@ -146,7 +143,7 @@
 						<button type="button" class="dropdown-item" role="menuitem" data-add="Files">Files</button>
 						<div class="dropdown-divider"></div>
 						<button type="button" class="dropdown-item delete-entry-item" role="menuitem" data-add="delete">
-							<svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#trash"></use></svg>Delete entry<span class="dropdown-item-new">New</span>
+							Remove from Live<span class="dropdown-item-new">New</span>
 						</button>
 					</div>
 				</div>
@@ -172,27 +169,28 @@
 			<div class="pagination-bar mt-3"><span class="text-secondary" id="assetPagination"></span></div>
 
 			<div class="questions">
-				<h3>Decided (LPD-118589, 2026-12-02)</h3>
+				<h3>Decided (LPD-118589, 2026-12-28)</h3>
 				<ul>
-					<li>Users add delete entries only from the Launch, with <b>Add → Delete entry</b>. Assets don’t offer a “Delete in Launch” action.</li>
-					<li>Only assets in Live, of the types the Launch supports, can get a delete entry.</li>
-					<li>Anyone who can edit the Launch can add one. The publisher (or whoever scheduled the publish) needs Delete permission on each asset, or the publish is blocked.</li>
-					<li>An asset is in a Launch once: as a draft or as a delete entry, never both.</li>
-					<li>Delete entries have no status: they don’t need to be marked Ready to Publish and are applied whenever the Launch is published.</li>
-					<li>The same asset can be in other Launches, with no warning. If the asset no longer exists when the Launch is published, its delete entry does nothing and the publish goes ahead. A draft of an already-deleted asset shows “Asset no longer in Live” and must be removed.</li>
-					<li>Publishing deletes the asset like deleting it in Live: the asset type decides between Recycle Bin and permanent. Links from other content don’t block or warn.</li>
-					<li>A revert doesn’t bring back deleted assets: they show “Previous version no longer available”.</li>
+					<li>Users add entries only from the Launch, with <b>Add → Remove from Live</b>. Assets don’t offer this action.</li>
+					<li>Nothing is deleted: Web Content and Object Entries expire, and Pages are unpublished and stay as a draft.</li>
+					<li>Only assets in Live, of the types the Launch supports, can get an entry.</li>
+					<li>Anyone who can edit the Launch can add one. The publisher (or whoever scheduled the publish) needs the same permission as taking the asset out of Live directly. Otherwise the publish is blocked, and a scheduled Launch goes back to Draft.</li>
+					<li>An asset is in a Launch once: as a draft or as “Remove from Live”, never both.</li>
+					<li>These entries have no status and are applied whenever the Launch is published.</li>
+					<li>The same asset can be in other Launches, with no warning. If it’s no longer in Live, the entry does nothing. A draft of it shows “No longer in Live”, and publishing it brings the asset back.</li>
+					<li>Links from other content don’t block or warn.</li>
+					<li>Reverting the Launch brings the assets back to Live.</li>
 				</ul>
 			</div>
 		</div>
 	</div>
 
-	<!-- ================= DELETE ENTRY MODAL ================= -->
+	<!-- ================= REMOVE FROM LIVE MODAL ================= -->
 	<div class="modal fade" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle" hidden>
 		<div class="modal-dialog modal-lg">
 			<div class="modal-content">
 				<div class="modal-header">
-					<div class="modal-title" id="deleteModalTitle">Select Assets to Delete</div>
+					<div class="modal-title" id="deleteModalTitle">Select Assets to Remove from Live</div>
 					<button type="button" class="close" aria-label="Close" data-close-modal>
 						<svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#times"></use></svg>
 					</button>
@@ -200,7 +198,7 @@
 				<div class="modal-body">
 					<div class="modal-intro">
 						<svg class="lexicon-icon" viewBox="0 0 512 512"><use xlink:href="#info-circle"></use></svg>
-						<span>The selected assets will be deleted from Live when <b id="modalLaunchName"></b> is published. Nothing changes until then, and you can remove a delete entry from the Launch at any time before publishing.</span>
+						<span>The selected assets will leave Live when <b id="modalLaunchName"></b> is published: Pages are unpublished and the rest expire. Nothing is deleted, and you can take an entry out of the Launch at any time before publishing.</span>
 					</div>
 					<ul class="nav nav-underline type-tabs" role="tablist" id="typeTabs">
 						<li class="nav-item"><button type="button" class="nav-link btn btn-unstyled active" data-tab="all">All</button></li>
@@ -237,7 +235,7 @@
 					<span class="selected-summary" id="selectedSummary">No assets selected</span>
 					<div class="btn-group">
 						<div class="btn-group-item"><button type="button" class="btn btn-secondary" data-close-modal>Cancel</button></div>
-						<div class="btn-group-item"><button type="button" class="btn btn-danger" id="confirmDeleteBtn" disabled>Add Delete Entries</button></div>
+						<div class="btn-group-item"><button type="button" class="btn btn-danger" id="confirmDeleteBtn" disabled>Remove from Live</button></div>
 					</div>
 				</div>
 			</div>
@@ -375,7 +373,7 @@
 	<script>
 		(function () {
 			// ---- Seed data ------------------------------------------------------
-			// Assets that exist in Live. Only these can get a delete entry.
+			// Assets that exist in Live. Only these can get a "Remove from Live" entry.
 			var LIVE = [
 				{ id: 'home', name: 'Homepage', type: 'Content Page', group: 'Pages', scope: 'Liferay DXP', version: '1.4', modified: '11/20/26' },
 				{ id: 'pricing', name: 'Pricing', type: 'Content Page', group: 'Pages', scope: 'Liferay DXP', version: '1.2', modified: '11/18/26' },
@@ -404,11 +402,11 @@
 						{ assetId: 'hero', kind: 'draft', version: '2.2 (draft)', status: 'Ready to Publish', modified: '11/25/26' },
 						{ assetId: 'about', kind: 'draft', version: '1.2 (draft)', status: 'Ready to Publish', modified: '11/24/26' }
 					] },
-				{ id: 3, name: 'Revert of Summer Sale', description: 'Created by reverting Summer Sale.', status: 'In Progress', modified: '11/30/26',
+				{ id: 3, name: 'Summer Cleanup', description: 'Takes the summer campaign out of Live.', status: 'In Progress', modified: '11/30/26',
 					entries: [
-						{ assetId: 'home', kind: 'draft', version: '1.5 (draft)', status: 'Ready to Publish', modified: '11/30/26', origin: 'revert' },
-						{ assetId: 'summer-deals', kind: 'delete', modified: '11/30/26', origin: 'revert' },
-						{ assetId: 'summer-banner', kind: 'delete', modified: '11/30/26', origin: 'revert' }
+						{ assetId: 'home', kind: 'draft', version: '1.5 (draft)', status: 'Ready to Publish', modified: '11/30/26' },
+						{ assetId: 'summer-deals', kind: 'delete', modified: '11/30/26' },
+						{ assetId: 'summer-banner', kind: 'delete', modified: '11/30/26' }
 					] },
 				{ id: 4, name: 'Spring Sale', description: 'Spring discounts announcement.', status: 'Published', modified: '04/03/26',
 					entries: [
@@ -445,7 +443,7 @@
 					return '<tr>' +
 						'<td class="table-cell-expand-small table-cell-minw-200 table-title"><button type="button" class="launch-link" data-open="' + l.id + '">' + esc(l.name) + '</button></td>' +
 						'<td class="table-cell-expand table-cell-minw-300 text-secondary">' + esc(l.description) + '</td>' +
-						'<td class="table-cell-ws-nowrap">' + l.entries.length + (del ? ' <span class="text-danger small">(' + del + ' delete)</span>' : '') + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + l.entries.length + (del ? ' <span class="text-danger small">(' + del + ' to remove)</span>' : '') + '</td>' +
 						'<td class="table-cell-ws-nowrap">' + l.modified + '</td>' +
 						'<td class="table-cell-ws-nowrap">' + label(l.status) + '</td>' +
 					'</tr>';
@@ -482,7 +480,7 @@
 				$('publishBtn').disabled = readOnly;
 
 				var del = l.entries.filter(function (e) { return e.kind === 'delete'; }).length;
-				$('assetSummary').textContent = l.entries.length + ' of 1,000 assets' + (del ? ' · ' + del + ' delete entr' + (del > 1 ? 'ies' : 'y') : '');
+				$('assetSummary').textContent = l.entries.length + ' of 1,000 assets' + (del ? ' · ' + del + ' to remove from Live' : '');
 				$('assetPagination').textContent = (l.entries.length ? '1 to ' + l.entries.length + ' of ' + l.entries.length : '0 of 0') + ' assets';
 
 				if (!l.entries.length) {
@@ -493,13 +491,13 @@
 				$('assetRows').innerHTML = l.entries.map(function (e, i) {
 					var a = asset(e.assetId), isDel = e.kind === 'delete';
 					var name = isDel
-						? '<span class="delete-name">' + esc(a.name) + '</span><span class="delete-tag">' + icon('trash', 10) + 'Delete entry</span>'
+						? esc(a.name)
 						: esc(a.name);
 					if (e.justAdded) name += ' <span class="label label-info ml-1"><span class="label-item label-item-expand">Just added</span></span>';
-					var origin = e.origin === 'revert' ? '<span class="origin-note">Added by the revert</span>' : (isDel ? '<span class="origin-note">Added by a user</span>' : '');
+					var origin = isDel ? '<span class="origin-note">' + (a.group === 'Pages' ? 'Will be unpublished' : 'Will expire') + '</span>' : '';
 					return '<tr class="' + (isDel ? 'row-delete' : '') + '">' +
 						'<td class="table-cell-expand-small table-cell-minw-200 table-title">' + name + origin + '</td>' +
-						'<td class="table-cell-ws-nowrap">' + (isDel ? '<span class="label label-danger"><span class="label-item label-item-expand">Delete</span></span>' : 'Update') + '</td>' +
+						'<td class="table-cell-ws-nowrap">' + (isDel ? '<span class="label label-danger"><span class="label-item label-item-expand">Remove from Live</span></span>' : 'Update') + '</td>' +
 						'<td class="table-cell-ws-nowrap">' + (isDel ? a.version + ' <span class="text-secondary">(Live)</span>' : e.version) + '</td>' +
 						'<td class="table-cell-ws-nowrap">' + a.type + '</td>' +
 						'<td class="table-cell-ws-nowrap">' + a.scope + '</td>' +
@@ -530,7 +528,7 @@
 			});
 			document.addEventListener('click', function (ev) { if (!ev.target.closest('.add-wrap')) closeMenu(); });
 
-			// ---- Delete entry modal ------------------------------------------------
+			// ---- Remove from Live modal ------------------------------------------------
 			function openPicker() {
 				picked = [];
 				pickerTab = 'all';
@@ -555,7 +553,7 @@
 						var inLaunch = current.entries.filter(function (e) { return e.assetId === a.id; })[0];
 						var sel = picked.indexOf(a.id) > -1;
 						var note = inLaunch
-							? '<span class="origin-note">Already in this Launch' + (inLaunch.kind === 'delete' ? ' as a delete entry' : ' as a draft') + '</span>'
+							? '<span class="origin-note">Already in this Launch' + (inLaunch.kind === 'delete' ? ' as Remove from Live' : ' as a draft') + '</span>'
 							: '';
 						return '<tr class="' + (inLaunch ? 'row-disabled' : '') + (sel ? ' row-selected' : '') + '" data-pick="' + a.id + '">' +
 							'<td class="lfr-checkbox-column"><div class="custom-control custom-checkbox"><label>' +
@@ -572,7 +570,7 @@
 				var n = picked.length;
 				$('selectedSummary').textContent = n ? n + ' asset' + (n > 1 ? 's' : '') + ' selected: ' + picked.map(function (id) { return asset(id).name; }).join(', ') : 'No assets selected';
 				$('confirmDeleteBtn').disabled = !n;
-				$('confirmDeleteBtn').textContent = n > 1 ? 'Add ' + n + ' Delete Entries' : 'Add Delete Entry';
+				$('confirmDeleteBtn').textContent = n > 1 ? 'Remove ' + n + ' from Live' : 'Remove from Live';
 			}
 
 			function togglePick(id) {
@@ -606,7 +604,7 @@
 				var n = picked.length;
 				hideModals();
 				renderLaunch();
-				toast(n + ' delete entr' + (n > 1 ? 'ies were' : 'y was') + ' added to “' + esc(current.name) + '”. The asset' + (n > 1 ? 's stay' : ' stays') + ' in Live until the Launch is published.');
+				toast(n + ' “Remove from Live” entr' + (n > 1 ? 'ies were' : 'y was') + ' added to “' + esc(current.name) + '”. The asset' + (n > 1 ? 's stay' : ' stays') + ' in Live until the Launch is published.');
 			});
 
 			// ---- Remove from Launch ------------------------------------------------
@@ -618,7 +616,7 @@
 				pendingRemove = Number(b.getAttribute('data-remove'));
 				var e = current.entries[pendingRemove], a = asset(e.assetId);
 				$('removeMessage').textContent = e.kind === 'delete'
-					? '“' + a.name + '” will be removed from this Launch. It won’t be deleted and stays in Live.'
+					? '“' + a.name + '” will be removed from this Launch. It stays in Live.'
 					: '“' + a.name + '” will be removed from this Launch only. The asset will not be deleted and stays available, with all its versions, outside the Launch.';
 				showModal('removeModal');
 			});
@@ -660,8 +658,8 @@
 				var n = ev.target.closest('[data-nav]');
 				if (n) showList();
 			});
-			$('previewBtn').addEventListener('click', function () { toast('Preview would show the site with the delete-entry assets removed. Not part of this mockup.', 'info'); });
-			$('publishBtn').addEventListener('click', function () { toast('Publishing isn’t part of this mockup. It would delete the delete-entry assets from Live.', 'info'); });
+			$('previewBtn').addEventListener('click', function () { toast('Preview would show the site with the “Remove from Live” assets gone. Not part of this mockup.', 'info'); });
+			$('publishBtn').addEventListener('click', function () { toast('Publishing isn’t part of this mockup. It would expire or unpublish the “Remove from Live” assets.', 'info'); });
 			$('newLaunchBtn').addEventListener('click', function () { toast('Creating Launches isn’t part of this mockup.', 'info'); });
 
 			renderList();
