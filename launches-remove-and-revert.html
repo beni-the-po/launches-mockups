@@ -207,8 +207,10 @@ function makeRevert(l){
 }
 function reverted(r){
   const o=S.L.find(x=>x.id===r.rf);if(o){o.rev=true;const p=S.L.find(x=>x.id===o.rf);if(p){p.rev=false;tick('rlrr')}}
-  tick('rl');toast('success',`“${esc(r.n)}” was published.`);
+  tick(r.dr?'rd':'rl');toast('success',`“${esc(r.n)}” was published.`);
 }
+/* Draft mode: the revert Launch of l that is still waiting to be published */
+const revOpen=l=>S.mode==='draft'?S.L.find(x=>x.rf===l.id&&x.s!=='Approved'&&!x.busy):null;
 const revBusy=l=>S.L.some(x=>x.rf===l.id&&x.busy);
 function run(l,kind,who){
   l.busy=kind;UI.menu='';UI.modal=null;render();
@@ -258,11 +260,15 @@ const CHECKS=[
  ['again','Revert the same Launch twice','It applies the same previous versions again.',()=>{allReady();instant(S.L[0]);finishRevert(S.L[0]);$('#toasts').innerHTML='';open(1)}],
  ['dismiss','Proposal: a revert that failed','Hero Banner was deleted, so the revert failed. See the “Revert failed” label here and in the list, open the errors, and click Dismiss.',()=>{allReady();instant(S.L[0]);live('del','hero');finishRevert(S.L[0]);$('#toasts').innerHTML='';open(1)}]];
 CHECKS.forEach(c=>{if(['cancel','revert','changed','missing','again','dismiss'].includes(c[0])){const f=c[3];c[3]=()=>{S.mode='now';f()}}});
-CHECKS.push(['Revert by creating a Launch (new idea)'],
+CHECKS.push(['Revert creates a Launch and publishes it (idea 1)'],
  ['rl','Revert creates and publishes a Launch','Revert Black Friday from its actions menu. “Revert of Black Friday” appears and is published. Open it to see its entries.',()=>{allReady();instant(S.L[0])}],
  ['rlfail','The revert fails','Hero Banner was deleted. After Execute Revert, the new Launch is Draft with the errors. Remove Hero Banner from it and publish it to revert the rest.',()=>{allReady();instant(S.L[0]);live('del','hero');open(1)}],
  ['rlperm','Revert without permission','You are Leo. Black Friday Promo was new, so it needs the Expire permission, and the new Launch stays Draft.',()=>{allReady();instant(S.L[0]);S.role='leo';open(1)}],
- ['rlrr','Revert the revert','You are in “Revert of Black Friday”. Revert it: Live has the Black Friday content again.',()=>{allReady();instant(S.L[0]);const r=makeRevert(S.L[0]);instant(r);open(r.id)}]);
+ ['rlrr','Revert the revert','You are in “Revert of Black Friday”. Revert it: Live has the Black Friday content again.',()=>{allReady();instant(S.L[0]);const r=makeRevert(S.L[0]);instant(r);open(r.id)}],
+ ['Revert creates a Launch as Draft (idea 2)'],
+ ['rd','Create the revert, then publish it','Revert Black Friday. “Revert of Black Friday” opens as Draft and Live hasn’t changed. Review it and publish it.',()=>{allReady();instant(S.L[0]);S.mode='draft';open(1)}],
+ ['rdsched','Schedule the revert','You are in the draft “Revert of Black Friday”. Schedule it, for example for the day the campaign ends.',()=>{allReady();instant(S.L[0]);S.mode='draft';const r=makeRevert(S.L[0]);r.dr=true;open(r.id)}],
+ ['rdno','Decide not to revert','Delete the draft “Revert of Black Friday” from the list. Black Friday stays Approved and Live doesn’t change.',()=>{allReady();instant(S.L[0]);S.mode='draft';makeRevert(S.L[0]).dr=true}]);
 function live(w,a){const x=S.live[a];
   if(w==='edit'){x.v++;x.key=a+x.v+'e';S.hist[a].push(x.key);x.of=0;x.by='a direct edit'}
   if(w==='off'){x.off=offN(a);x.by='a direct change'}
@@ -330,11 +336,12 @@ function modalHTML(){
     const as=IDS.filter(a=>on(a)&&(r||(m.k==='CMS'?A[a][2]==='Marketing':A[a][1]===m.k)));
     b=`${r?'<p class="text-secondary">These assets leave Live when the Launch is published: Pages are unpublished and the rest expire. Nothing is deleted.</p>':''}<table class="table table-list table-hover"><thead><tr><th></th><th>Title</th><th>Type</th><th>Space</th><th>Live Version</th></tr></thead><tbody>${as.map(a=>{const e=l.e.find(x=>x.a===a);return `<tr><td><input type="checkbox" id="p-${a}" data-pick="${a}" aria-label="Select ${nm(a)}" ${e?'disabled':''} ${UI.sel.includes(a)?'checked':''}></td><td><label for="p-${a}" class="mb-0">${nm(a)}</label>${e?`<span class="hint">Already in this Launch as ${e.k==='rem'?'Remove from Live':'a draft'}</span>`:''}</td><td>${A[a][1]}</td><td>${A[a][2]}</td><td>${v(S.live[a].v)}</td></tr>`}).join('')}</tbody></table>`;
     f=C+`<button class="btn btn-primary" data-go="doPick" ${UI.sel.length?'':'disabled'}>${r?'Remove from Live':'Add'}${UI.sel.length?` (${UI.sel.length})`:''}</button>`}
-  if(m.t==='revert'){t='Revert '+esc(l.n);const p=plan(l),ch=p.filter(x=>!x.gone&&(x.after||x.before)),nl=S.mode==='launch',bad=p.filter(x=>x.gone&&!(nl&&x.fresh));
-    b=`<div class="alert alert-warning" role="alert"><span class="alert-indicator mr-2">${ic('warning-full')}</span>You will go back to the previous version of all assets before they were added to the Launch, and the new ones will be expired.${nl?` A new Launch called “Revert of ${esc(l.n)}” will be created for the revert and executed immediately.`:''}</div>
+  if(m.t==='revert'){t='Revert '+esc(l.n);const p=plan(l),ch=p.filter(x=>!x.gone&&(x.after||x.before)),nl=S.mode!=='now',dr=S.mode==='draft',ex=revOpen(l),bad=p.filter(x=>x.gone&&!(nl&&x.fresh));
+    b=`<div class="alert alert-warning" role="alert"><span class="alert-indicator mr-2">${ic('warning-full')}</span>${dr?`A new Launch called “Revert of ${esc(l.n)}” will be created as a draft. Nothing changes in Live until you publish it. Then, you will go back to the previous version of all assets before they were added to the Launch, and the new ones will be expired.`:'You will go back to the previous version of all assets before they were added to the Launch, and the new ones will be expired.'}${nl&&!dr?` A new Launch called “Revert of ${esc(l.n)}” will be created for the revert and executed immediately.`:''}</div>
     ${ch.length?`<p class="mb-0 mt-3"><b>These assets changed in Live after they were added to the Launch. Those changes will be lost.</b></p><ul class="mlist">${ch.map(x=>`${x.before?`<li>${nm(x.a)}: changed before the publish by ${esc(x.before)}</li>`:''}${x.after?`<li>${nm(x.a)}: changed after the publish by ${esc(x.after)}</li>`:''}`).join('')}</ul>`:''}
-    ${bad.length?`<p class="mb-0 mt-3"><b>The previous version of these assets is no longer available.</b></p><ul class="mlist">${bad.map(x=>`<li>${nm(x.a)}</li>`).join('')}</ul>${nl?`<p class="mb-0 mt-3">The revert will fail, and the new Launch will stay in Draft with its errors.</p>`:''}`:''}`;
-    f=C+`<button class="btn btn-warning" data-go="doRevert" data-x="${l.id}">Execute Revert</button>`}
+    ${bad.length?`<p class="mb-0 mt-3"><b>The previous version of these assets is no longer available.</b></p><ul class="mlist">${bad.map(x=>`<li>${nm(x.a)}</li>`).join('')}</ul>${nl?`<p class="mb-0 mt-3">${dr?'Take them out of the new Launch before you publish it. Otherwise, the publish will fail.':'The revert will fail, and the new Launch will stay in Draft with its errors.'}</p>`:''}`:''}`;
+    f=C+(dr?`<button class="btn btn-primary" data-go="doRevert" data-x="${l.id}">Create Draft Launch</button>`:`<button class="btn btn-warning" data-go="doRevert" data-x="${l.id}">Execute Revert</button>`);
+    if(ex){b=`<p class="mb-0">“${esc(ex.n)}” already exists and hasn’t been published yet. Open it to publish, change or delete it.</p>`;f=C+`<button class="btn btn-primary" data-go="openRev" data-x="${ex.id}">Open Launch</button>`}}
   return `<div class="modal-backdrop fade show" style="z-index:1000"></div><div class="modal d-block show" style="z-index:1001;overflow:auto" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="modal-dialog ${sz}"><div class="modal-content"><div class="modal-header"><div class="modal-title" id="mt" tabindex="-1">${t}</div><button class="close btn btn-unstyled" data-go="close" aria-label="Close">${ic('times')}</button></div><div class="modal-body">${b}</div><div class="modal-footer"><div class="modal-item-last"><div class="d-flex" style="gap:12px">${f}</div></div></div></div></div></div>`;
 }
 function panel(){
@@ -346,7 +353,7 @@ function render(){
   const f=document.activeElement,fk=f&&f.id?'#'+f.id:f&&f.dataset&&f.dataset.go?`[data-go="${f.dataset.go}"]${f.dataset.x?`[data-x="${f.dataset.x}"]`:''}`:'',pos=f&&f.id==='q'?f.selectionStart:0,sc=$('#panel').scrollTop;
   if(UI.view==='launch'&&!L())UI.view='list';
   const due=S.L.some(l=>l.s==='Scheduled'&&!l.busy);
-  $('#review').innerHTML=`<b>Mockup</b><label for="role">Signed in as <select id="role">${Object.keys(U).map(k=>`<option value="${k}" ${k===S.role?'selected':''}>${U[k].n}: ${U[k].r}</option>`).join('')}</select></label><label for="fail"><input type="checkbox" id="fail" ${S.fail?'checked':''}> Next publish or revert fails</label><label for="mode">Revert <select id="mode"><option value="launch" ${S.mode==='launch'?'selected':''}>creates a Launch (new idea)</option><option value="now" ${S.mode==='now'?'selected':''}>runs directly (epic)</option></select></label><span class="end"><button data-go="fire" ${due?'':'disabled'}>Run scheduled publish</button><button data-go="panel" aria-expanded="${!!UI.panel}">Check the process (${Object.keys(S.done).length}/19)</button><button data-go="reset">Start over</button></span>`;
+  $('#review').innerHTML=`<b>Mockup</b><label for="role">Signed in as <select id="role">${Object.keys(U).map(k=>`<option value="${k}" ${k===S.role?'selected':''}>${U[k].n}: ${U[k].r}</option>`).join('')}</select></label><label for="fail"><input type="checkbox" id="fail" ${S.fail?'checked':''}> Next publish or revert fails</label><label for="mode">Revert <select id="mode"><option value="launch" ${S.mode==='launch'?'selected':''}>new Launch, published</option><option value="draft" ${S.mode==='draft'?'selected':''}>new Launch, as Draft</option><option value="now" ${S.mode==='now'?'selected':''}>direct (epic)</option></select></label><span class="end"><button data-go="fire" ${due?'':'disabled'}>Run scheduled publish</button><button data-go="panel" aria-expanded="${!!UI.panel}">Check the process (${Object.keys(S.done).length}/22)</button><button data-go="reset">Start over</button></span>`;
   $('#side').innerHTML=`<div class="top"><button aria-label="Hide menu" data-go="nav">${ic('product-menu-open')}</button>Applications</div>${NAV.map(n=>n?`<a class="${n[2]?'on':''}" ${n[2]?'href="#" data-go="list"':''}>${ic(n[0])}${n[1]}</a>`:'<h3>Workflow</h3>').join('')}`;
   $('#main').innerHTML=UI.view==='list'?viewList():viewLaunch();
   const had=$('#modal').innerHTML;$('#modal').innerHTML=modalHTML();panel();$('#panel').scrollTop=sc;
@@ -367,11 +374,12 @@ const G={
   take:x=>{if(warn(L(),'take',x))return;const e=L().e.splice(+x,1)[0];if(e.k==='rem')tick('take');toast('success',`${nm(e.a)} was removed from the Launch.${on(e.a)?' It stays in Live.':''}`)},
   ready:x=>{const e=L().e[+x];e.ready=!e.ready},
   look:a=>toast('success',`${nm(a)} is in Live, version ${v(S.live[a].v)}. The product would open it here.`),
-  doPublish:x=>run(S.L.find(l=>l.id==x),'Publishing',S.role),doRevert:x=>{const l=S.L.find(l=>l.id==x);if(S.mode!=='launch')return run(l,'Reverting');const r=makeRevert(l);if(UI.view==='launch')open(r.id);run(r,'Publishing',S.role)},
+  doPublish:x=>run(S.L.find(l=>l.id==x),'Publishing',S.role),doRevert:x=>{const l=S.L.find(l=>l.id==x);if(S.mode==='now')return run(l,'Reverting');const r=makeRevert(l);if(S.mode==='draft'){r.dr=true;UI.modal=null;open(r.id);toast('success',`“${esc(r.n)}” was created as a draft. Nothing changed in Live.`);return}if(UI.view==='launch')open(r.id);run(r,'Publishing',S.role)},
   fire:()=>{const l=S.L.find(l=>l.s==='Scheduled'&&!l.busy);tick('sched');run(l,'Publishing',l.by)},
-  doSchedule:x=>{const l=S.L.find(l=>l.id==x),d=$('#dt').value;if(!d)return;const np=l.e.filter((e,i)=>e.k==='rem'&&/permission/.test(problems(l,S.role)[i]));if(np.length){UI.modal=null;tick('perm2');toast('danger',`“${esc(l.n)}” wasn’t scheduled. You don’t have permission to remove from Live: ${np.map(e=>nm(e.a)).join(', ')}.`);return}l.s='Scheduled';l.by=S.role;l.date=new Date(d).getTime();UI.modal=null;toast('success','Your request completed successfully.')},
+  doSchedule:x=>{const l=S.L.find(l=>l.id==x),d=$('#dt').value;if(!d)return;const np=l.e.filter((e,i)=>e.k==='rem'&&/permission/.test(problems(l,S.role)[i]));if(np.length){UI.modal=null;tick('perm2');toast('danger',`“${esc(l.n)}” wasn’t scheduled. You don’t have permission to remove from Live: ${np.map(e=>nm(e.a)).join(', ')}.`);return}if(l.dr)tick('rdsched');l.s='Scheduled';l.by=S.role;l.date=new Date(d).getTime();UI.modal=null;toast('success','Your request completed successfully.')},
   doUnschedule:x=>{const l=S.L.find(l=>l.id==x);l.s='Draft';l.date=0;UI.modal=null;toast('success','Your request completed successfully.')},
-  doDelete:x=>{S.L=S.L.filter(l=>l.id!=x);UI.modal=null;UI.view='list'},
+  openRev:x=>{UI.modal=null;open(+x)},
+  doDelete:x=>{const d=S.L.find(l=>l.id==x);if(d.dr&&d.s!=='Approved')tick('rdno');S.L=S.L.filter(l=>l.id!=x);UI.modal=null;UI.view='list'},
   saveDetails:x=>{const n=$('#ln').value.trim(),d=$('#ld').value.trim();if(!n)return $('#ln').focus();if(+x){const l=S.L.find(l=>l.id==x);l.n=n;l.d=d;UI.modal=null}else{S.L.unshift({id:++S.next,n,d,s:'Draft',e:[]});UI.modal=null;open(S.next)}},
   doWarn:()=>{const m=UI.modal,l=L();l.s='Draft';l.date=0;l.by='';UI.modal={k:m.k};G[m.go](m.x);UI.modal=null;tick('back');toast('success',`“${esc(l.n)}” is Draft again. Schedule it to publish it automatically.`)},
   dismiss:x=>{const l=S.L.find(l=>l.id==x);l.err=null;UI.tab='entries';tick('dismiss');toast('success',`The errors of the failed revert of “${esc(l.n)}” were dismissed.`)},
