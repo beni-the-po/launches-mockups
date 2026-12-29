@@ -234,6 +234,7 @@ const CHECKS=[
  ['preview','Preview the Launch','The assets to remove aren’t on the site.',()=>open(1)],
  ['publish','Publish and check Live','Web Content and Blogs expire, Pages are unpublished.',()=>{allReady();open(1)}],
  ['perm','Publish without permission','You are Leo. Publish: it’s blocked, and the entry and Error Details say why.',()=>{allReady();S.role='leo';open(1)}],
+ ['perm2','Schedule without permission','You are Leo. Schedule: it isn’t scheduled, and the entry says why.',()=>{allReady();S.role='leo';open(1)}],
  ['fail','A publish that fails','Publish: everything is rolled back and the Launch stays Draft.',()=>{allReady();S.fail=true;open(1)}],
  ['sched','A scheduled publish','Click “Run scheduled publish” in the top bar.',()=>{}],
  ['back','Change a Scheduled Launch','Add or remove any asset. A warning says the Launch will go back to Draft.',()=>open(2)],
@@ -324,7 +325,7 @@ function render(){
   const f=document.activeElement,fk=f&&f.id?'#'+f.id:f&&f.dataset&&f.dataset.go?`[data-go="${f.dataset.go}"]${f.dataset.x?`[data-x="${f.dataset.x}"]`:''}`:'',pos=f&&f.id==='q'?f.selectionStart:0,sc=$('#panel').scrollTop;
   if(UI.view==='launch'&&!L())UI.view='list';
   const due=S.L.some(l=>l.s==='Scheduled'&&!l.busy);
-  $('#review').innerHTML=`<b>Mockup</b><label for="role">Signed in as <select id="role">${Object.keys(U).map(k=>`<option value="${k}" ${k===S.role?'selected':''}>${U[k].n}: ${U[k].r}</option>`).join('')}</select></label><label for="fail"><input type="checkbox" id="fail" ${S.fail?'checked':''}> Next publish or revert fails</label><span class="end"><button data-go="fire" ${due?'':'disabled'}>Run scheduled publish</button><button data-go="panel" aria-expanded="${!!UI.panel}">Check the process (${Object.keys(S.done).length}/13)</button><button data-go="reset">Start over</button></span>`;
+  $('#review').innerHTML=`<b>Mockup</b><label for="role">Signed in as <select id="role">${Object.keys(U).map(k=>`<option value="${k}" ${k===S.role?'selected':''}>${U[k].n}: ${U[k].r}</option>`).join('')}</select></label><label for="fail"><input type="checkbox" id="fail" ${S.fail?'checked':''}> Next publish or revert fails</label><span class="end"><button data-go="fire" ${due?'':'disabled'}>Run scheduled publish</button><button data-go="panel" aria-expanded="${!!UI.panel}">Check the process (${Object.keys(S.done).length}/14)</button><button data-go="reset">Start over</button></span>`;
   $('#side').innerHTML=`<div class="top"><button aria-label="Hide menu" data-go="nav">${ic('product-menu-open')}</button>Applications</div>${NAV.map(n=>n?`<a class="${n[2]?'on':''}" ${n[2]?'href="#" data-go="list"':''}>${ic(n[0])}${n[1]}</a>`:'<h3>Workflow</h3>').join('')}`;
   $('#main').innerHTML=UI.view==='list'?viewList():viewLaunch();
   const had=$('#modal').innerHTML;$('#modal').innerHTML=modalHTML();panel();$('#panel').scrollTop=sc;
@@ -347,7 +348,7 @@ const G={
   look:a=>toast('success',`${nm(a)} is in Live, version ${v(S.live[a].v)}. The product would open it here.`),
   doPublish:x=>run(S.L.find(l=>l.id==x),'Publishing',S.role),doRevert:x=>run(S.L.find(l=>l.id==x),'Reverting'),
   fire:()=>{const l=S.L.find(l=>l.s==='Scheduled'&&!l.busy);tick('sched');run(l,'Publishing',l.by)},
-  doSchedule:x=>{const l=S.L.find(l=>l.id==x),d=$('#dt').value;if(!d)return;l.s='Scheduled';l.by=S.role;l.date=new Date(d).getTime();UI.modal=null;toast('success','Your request completed successfully.')},
+  doSchedule:x=>{const l=S.L.find(l=>l.id==x),d=$('#dt').value;if(!d)return;const np=l.e.filter((e,i)=>e.k==='rem'&&/permission/.test(problems(l,S.role)[i]));if(np.length){UI.modal=null;tick('perm2');toast('danger',`“${esc(l.n)}” wasn’t scheduled. You don’t have permission to remove from Live: ${np.map(e=>nm(e.a)).join(', ')}.`);return}l.s='Scheduled';l.by=S.role;l.date=new Date(d).getTime();UI.modal=null;toast('success','Your request completed successfully.')},
   doUnschedule:x=>{const l=S.L.find(l=>l.id==x);l.s='Draft';l.date=0;UI.modal=null;toast('success','Your request completed successfully.')},
   doDelete:x=>{S.L=S.L.filter(l=>l.id!=x);UI.modal=null;UI.view='list'},
   saveDetails:x=>{const n=$('#ln').value.trim(),d=$('#ld').value.trim();if(!n)return $('#ln').focus();if(+x){const l=S.L.find(l=>l.id==x);l.n=n;l.d=d;UI.modal=null}else{S.L.unshift({id:++S.next,n,d,s:'Draft',e:[]});UI.modal=null;open(S.next)}},
