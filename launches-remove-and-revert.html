@@ -42,6 +42,8 @@ table.table{font-size:16px}.table td,.table th{vertical-align:middle!important}
 .act{position:relative;display:inline-block}.act .dropdown-menu{display:block;right:0;left:auto;top:100%;min-width:230px;max-width:none;z-index:50}
 .act.up .dropdown-menu{top:auto;bottom:100%}
 .dropdown-item svg{margin-right:10px}.why{display:block;color:#da1414;font-size:13px;font-weight:600;margin-top:2px}.hint{display:block;color:#6b6c7e;font-size:13px}
+.revfail{border:0;background:none;padding:2px;vertical-align:middle;cursor:pointer}.revfail:hover .label,.revfail:focus-visible .label{text-decoration:underline}.revfail .label .label-item{display:inline-flex;flex-direction:row;align-items:center;white-space:nowrap}.revfail svg.lexicon-icon,.revfail svg{flex:none;margin:0 4px 0 0}
+.revnote{display:flex;align-items:center;gap:16px;margin-bottom:16px}.revnote>span:first-child{flex:1}
 .errico{border:0;background:none;color:#b95000;padding:4px;vertical-align:middle}
 .st{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .spin{width:14px;height:14px;border:2px solid #cdced9;border-top-color:#0b5fff;border-radius:50%;display:inline-block;animation:s .8s linear infinite;margin-right:6px}@keyframes s{to{transform:rotate(360deg)}}
@@ -243,7 +245,8 @@ const CHECKS=[
  ['revert','Revert a Launch','Updated and removed assets go back. New ones expire or are unpublished.',()=>{allReady();instant(S.L[0])}],
  ['changed','Revert after someone changed an asset','Hero Banner was edited after the publish. The modal warns, and the edit is lost.',()=>{allReady();instant(S.L[0]);live('edit','hero');open(1)}],
  ['missing','Revert when assets no longer exist','Hero Banner and Summer Sale Banner were deleted. Execute Revert works, fails, and adds one error per asset.',()=>{allReady();instant(S.L[0]);live('del','hero');live('del','summer');open(1)}],
- ['again','Revert the same Launch twice','It applies the same previous versions again.',()=>{allReady();instant(S.L[0]);finishRevert(S.L[0]);$('#toasts').innerHTML='';open(1)}]];
+ ['again','Revert the same Launch twice','It applies the same previous versions again.',()=>{allReady();instant(S.L[0]);finishRevert(S.L[0]);$('#toasts').innerHTML='';open(1)}],
+ ['dismiss','Proposal: a revert that failed','Hero Banner was deleted, so the revert failed. See the “Revert failed” label here and in the list, open the errors, and click Dismiss.',()=>{allReady();instant(S.L[0]);live('del','hero');finishRevert(S.L[0]);$('#toasts').innerHTML='';open(1)}]];
 function live(w,a){const x=S.live[a];
   if(w==='edit'){x.v++;x.key=a+x.v+'e';S.hist[a].push(x.key);x.of=0;x.by='a direct edit'}
   if(w==='off'){x.off=offN(a);x.by='a direct change'}
@@ -253,8 +256,10 @@ function live(w,a){const x=S.live[a];
 /* ---------- views ---------- */
 const LAB={Draft:'secondary',Scheduled:'info',Approved:'success',Expired:'warning',Reverted:'secondary'};
 const lab=t=>`<span class="label text-nowrap label-${LAB[t]||'secondary'}"><span class="label-item label-item-expand">${t}</span></span>`;
+/* PROPOSAL: an Approved Launch only has errors when its last revert failed */
+const revFail=l=>l.s==='Approved'&&!!l.err;
 function status(l){
-  return `<div class="st">${l.busy?`<span class="text-nowrap"><i class="spin"></i>${l.busy}…</span>`:lab(l.s)}${l.rev&&!l.busy?lab('Reverted'):''}${l.err?`<button class="errico" data-go="err" data-x="${l.id}" aria-label="View Error Details of ${esc(l.n)}" title="View Error Details">${ic('warning-full')}</button>`:''}</div>`;
+  return `<div class="st">${l.busy?`<span class="text-nowrap"><i class="spin"></i>${l.busy}…</span>`:lab(l.s)}${l.rev&&!l.busy?lab('Reverted'):''}${revFail(l)?`<button class="revfail" data-go="err" data-x="${l.id}" aria-label="Revert failed. View Error Details of ${esc(l.n)}" title="View Error Details"><span class="label label-danger text-nowrap"><span class="label-item label-item-expand">${ic('warning-full')}Revert failed</span></span></button>`:l.err?`<button class="errico" data-go="err" data-x="${l.id}" aria-label="View Error Details of ${esc(l.n)}" title="View Error Details">${ic('warning-full')}</button>`:''}</div>`;
 }
 function menu(key,items,label){
   return `<div class="act"><button class="btn btn-monospaced btn-sm btn-unstyled component-action" data-go="menu" data-x="${key}" aria-haspopup="true" aria-expanded="${UI.menu===key}" aria-label="${esc(label)} Actions">${ic('ellipsis-v')}</button>${UI.menu===key?`<div class="dropdown-menu show" role="menu">${items.map(i=>i?`<button type="button" class="dropdown-item" role="menuitem" data-go="${i[2]}" data-x="${i[3]}">${ic(i[0])}${i[1]}</button>`:'<div class="dropdown-divider"></div>').join('')}</div>`:''}</div>`;
@@ -283,7 +288,7 @@ function viewLaunch(){
   const btn=(i,t,g,c='secondary',dis)=>`<button class="btn btn-sm btn-${c} text-nowrap" data-go="${g}" data-x="${l.id}" ${dis?'disabled':''}><span class="inline-item inline-item-before">${ic(i)}</span>${t}</button>`;
   let h=head(l.n,1)+`<div class="sub"><div class="tabs" role="tablist">${[['details','Details'],['entries','Entries'],...(l.err?[['errors','Error Details']]:[])].map(t=>`<button role="tab" aria-selected="${UI.tab===t[0]}" data-go="tab" data-x="${t[0]}">${t[1]}</button>`).join('')}</div>${status(l)}${l.s==='Scheduled'?`<span class="hint">${fmt(l.date)}</span>`:''}${btn('view','Preview This Launch','preview')}${l.busy||!canPub()?'':l.s==='Draft'?btn('calendar','Schedule','schedule')+btn('rocket','Publish','publish','primary',!l.e.length):l.s==='Scheduled'?btn('date-time','Unschedule','unschedule'):btn('restore','Revert','revert')}</div>`;
   if(UI.tab==='details')return h+`<div class="box" style="max-width:640px"><label>Name</label><p>${esc(l.n)}</p><label>Description</label><p>${esc(l.d)||'<span class="text-secondary">None</span>'}</p></div>`;
-  if(UI.tab==='errors')return h+tool('','Search errors')+`<div class="box">${T(['Message','Item','Severity','Date'],l.err.filter(x=>hit(x.m,nm(x.a))).map(x=>`<tr><td>${x.m}</td><td>${nm(x.a)}</td><td>error</td><td class="text-nowrap">${fmt(x.d)}</td></tr>`),'No errors found.')}</div>`;
+  if(UI.tab==='errors')return h+tool('','Search errors')+`<div class="box">${revFail(l)?`<div class="alert alert-danger revnote" role="status"><span><span class="alert-indicator mr-2">${ic('exclamation-full')}</span>The revert on ${fmt(l.err[0].d)} failed. Nothing changed in Live.</span>${canPub()&&!l.busy?`<button class="btn btn-sm btn-secondary" data-go="dismiss" data-x="${l.id}">Dismiss</button>`:''}</div>`:''}${T(['Message','Item','Severity','Date'],l.err.filter(x=>hit(x.m,nm(x.a))).map(x=>`<tr><td>${x.m}</td><td>${nm(x.a)}</td><td>error</td><td class="text-nowrap">${fmt(x.d)}</td></tr>`),'No errors found.')}</div>`;
   const add=`<div class="act"><button class="btn btn-sm btn-secondary" data-go="menu" data-x="new" aria-haspopup="true" aria-expanded="${UI.menu==='new'}" ${ed?'':'disabled'}>New ${ic('caret-bottom','ml-2')}</button>${UI.menu==='new'?`<div class="dropdown-menu show" role="menu"><button class="dropdown-item" data-go="pick" data-x="Content Page">Page</button><button class="dropdown-item" data-go="pick" data-x="Web Content">Web Content</button><button class="dropdown-item" data-go="pick" data-x="CMS">CMS Content</button><div class="dropdown-divider"></div><button class="dropdown-item" data-go="pick" data-x="rem">Remove from Live</button></div>`:''}</div>`;
   const rows=l.e.map((e,i)=>[e,i]).filter(([e])=>hit(nm(e.a))).map(([e,i])=>{
     const a=e.a,r=e.k==='rem',x=S.live[a],items=[];
@@ -325,7 +330,7 @@ function render(){
   const f=document.activeElement,fk=f&&f.id?'#'+f.id:f&&f.dataset&&f.dataset.go?`[data-go="${f.dataset.go}"]${f.dataset.x?`[data-x="${f.dataset.x}"]`:''}`:'',pos=f&&f.id==='q'?f.selectionStart:0,sc=$('#panel').scrollTop;
   if(UI.view==='launch'&&!L())UI.view='list';
   const due=S.L.some(l=>l.s==='Scheduled'&&!l.busy);
-  $('#review').innerHTML=`<b>Mockup</b><label for="role">Signed in as <select id="role">${Object.keys(U).map(k=>`<option value="${k}" ${k===S.role?'selected':''}>${U[k].n}: ${U[k].r}</option>`).join('')}</select></label><label for="fail"><input type="checkbox" id="fail" ${S.fail?'checked':''}> Next publish or revert fails</label><span class="end"><button data-go="fire" ${due?'':'disabled'}>Run scheduled publish</button><button data-go="panel" aria-expanded="${!!UI.panel}">Check the process (${Object.keys(S.done).length}/14)</button><button data-go="reset">Start over</button></span>`;
+  $('#review').innerHTML=`<b>Mockup</b><label for="role">Signed in as <select id="role">${Object.keys(U).map(k=>`<option value="${k}" ${k===S.role?'selected':''}>${U[k].n}: ${U[k].r}</option>`).join('')}</select></label><label for="fail"><input type="checkbox" id="fail" ${S.fail?'checked':''}> Next publish or revert fails</label><span class="end"><button data-go="fire" ${due?'':'disabled'}>Run scheduled publish</button><button data-go="panel" aria-expanded="${!!UI.panel}">Check the process (${Object.keys(S.done).length}/15)</button><button data-go="reset">Start over</button></span>`;
   $('#side').innerHTML=`<div class="top"><button aria-label="Hide menu" data-go="nav">${ic('product-menu-open')}</button>Applications</div>${NAV.map(n=>n?`<a class="${n[2]?'on':''}" ${n[2]?'href="#" data-go="list"':''}>${ic(n[0])}${n[1]}</a>`:'<h3>Workflow</h3>').join('')}`;
   $('#main').innerHTML=UI.view==='list'?viewList():viewLaunch();
   const had=$('#modal').innerHTML;$('#modal').innerHTML=modalHTML();panel();$('#panel').scrollTop=sc;
@@ -353,6 +358,7 @@ const G={
   doDelete:x=>{S.L=S.L.filter(l=>l.id!=x);UI.modal=null;UI.view='list'},
   saveDetails:x=>{const n=$('#ln').value.trim(),d=$('#ld').value.trim();if(!n)return $('#ln').focus();if(+x){const l=S.L.find(l=>l.id==x);l.n=n;l.d=d;UI.modal=null}else{S.L.unshift({id:++S.next,n,d,s:'Draft',e:[]});UI.modal=null;open(S.next)}},
   doWarn:()=>{const m=UI.modal,l=L();l.s='Draft';l.date=0;l.by='';UI.modal={k:m.k};G[m.go](m.x);UI.modal=null;tick('back');toast('success',`“${esc(l.n)}” is Draft again. Schedule it to publish it automatically.`)},
+  dismiss:x=>{const l=S.L.find(l=>l.id==x);l.err=null;UI.tab='entries';tick('dismiss');toast('success',`The errors of the failed revert of “${esc(l.n)}” were dismissed.`)},
   panel:()=>{UI.panel=!UI.panel},reset:()=>{const p=UI.panel;reset();UI.panel=p},
   setup:i=>{const d=S.done;reset(d);UI.panel=innerWidth>1100;CHECKS[i][3]();S.done=JSON.parse(JSON.stringify(d))}
 };
